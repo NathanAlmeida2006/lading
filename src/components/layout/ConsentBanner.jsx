@@ -10,7 +10,7 @@ import { getDocumentUrl } from "../../infra/validation.js";
  * cookies deles. O pixel da Meta (marketing) continua esperando o aceite (o orquestrador está em instrumentation.js, não aqui).
  *
  * É um `<dialog>` modal com a página apagada atrás (pedido do gerente em 25/11/2026): só sai com uma resposta. "Recusar cookies"
- * é um botão do mesmo tamanho de "Aceitar cookies" (um em contorno, outro cheio), e não um link cinza no canto - o padrão
+ * é um botão do mesmo tamanho de "Aceitar cookies" (ambos em contorno), e não um link cinza no canto - o padrão
  * escuro custaria mais em confiança do que rende em evento. O consentimento continua tudo ou nada.
  *
  * Renderiza `null` no primeiro passe para não divergir do HTML pré-renderizado
@@ -19,8 +19,8 @@ import { getDocumentUrl } from "../../infra/validation.js";
 const SHOW_DELAY_MS = 1500;
 
 const BUTTON =
-  "inline-flex items-center justify-center min-h-14 px-6 py-4 border rounded-xs cursor-pointer text-center " +
-  "font-secondary text-label uppercase text-bone";
+  "inline-flex items-center justify-center min-h-12 px-4 py-2 border rounded-xs cursor-pointer text-center " +
+  "font-tertiary text-sm font-semibold text-bone";
 
 const PRIVACY_URL = getDocumentUrl(CONFIG.legal.privacyPolicy);
 
@@ -56,19 +56,16 @@ export function ConsentBanner() {
       // Esc não responde pela pessoa. O Chrome fecha no segundo Esc mesmo assim: aí o aviso reabre.
       onCancel={(event) => event.preventDefault()}
       onClose={(event) => event.currentTarget.showModal()}
-      className="mt-auto mb-[max(--spacing(3),env(safe-area-inset-bottom))] mx-auto w-[calc(100%-var(--spacing)*6)] max-w-220 max-h-[calc(100dvh-var(--spacing)*6)] overflow-y-auto overscroll-contain p-6 sm:p-8 bg-surface-1 text-bone border border-line-strong rounded-xs backdrop:bg-[rgb(0_0_0/0.73)] animate-rise motion-reduce:animate-none"
+      className="mt-auto mb-[max(--spacing(3),env(safe-area-inset-bottom))] mx-auto w-[calc(100%-var(--spacing)*6)] max-w-220 max-h-[calc(100dvh-var(--spacing)*6)] overflow-y-auto overscroll-contain p-4 sm:p-8 bg-surface-1 text-bone border border-line-strong rounded-xs backdrop:bg-[rgb(0_0_0/0.73)] animate-rise motion-reduce:animate-none"
       aria-label="Aviso de cookies"
       data-lenis-prevent
     >
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
-        <div className="flex flex-col items-start gap-3 sm:flex-1">
-          <p className="font-secondary text-overline uppercase text-silver">
-            Preferências de privacidade
-          </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
+        <div className="flex flex-col items-start gap-2 sm:flex-1">
           <h2 className="font-secondary text-h2 uppercase">Você aceita cookies?</h2>
           <p className="font-tertiary text-caption text-silver">
-            Com seu aceite, usamos cookies de análise completa e de marketing. A medição anônima,
-            sem cookies, continua ligada.
+            Com sua autorização, usamos cookies para análise e marketing. A medição anônima funciona
+            sem cookies.
           </p>
           {PRIVACY_URL && (
             <a
@@ -79,7 +76,7 @@ export function ConsentBanner() {
             </a>
           )}
         </div>
-        <div className="grid gap-3 sm:flex sm:flex-none">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-none">
           <button
             type="button"
             className={`${BUTTON} bg-transparent border-line-strong`}
@@ -89,7 +86,7 @@ export function ConsentBanner() {
           </button>
           <button
             type="button"
-            className={`${BUTTON} bg-accent border-accent`}
+            className={`${BUTTON} bg-transparent border-line-strong`}
             onClick={() => answerConsent(true)}
           >
             Aceitar cookies

@@ -203,6 +203,14 @@ export function AppShowcase() {
             </div>
           </div>
         </div>
+        <div className="flex justify-center lg:col-span-full lg:order-3">
+          <a
+            className="inline-flex min-h-12 items-center border border-line-strong px-4 py-2 font-tertiary text-body font-semibold text-bone transition-colors hover:border-bone focus-visible:outline-2 focus-visible:outline-offset-2"
+            href="https://demo.lithium.app.br/"
+          >
+            Testar o Treino A
+          </a>
+        </div>
       </div>
     </section>
   );
