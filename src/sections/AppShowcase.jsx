@@ -11,10 +11,10 @@ const SCREEN_HEIGHT = 844; // a tela do app em px de CSS (390 x 844), a mesma da
 // Capturas reais do app (390 px de largura, a 2x), cortadas na altura `crop` (px de CSS) que a tela rola. `tab` é o centro (px) da aba
 // de destino na barra de baixo, quando o passo seguinte nasce de um toque nela; `nav` é a barra com a aba atual acesa (o Treino não tem).
 const SCREENS = {
-  hoje: { crop: 1950, nav: true, tapNext: 122 },
-  trilha: { crop: 1660, nav: true, tapNext: 195 },
-  exercicios: { crop: 1340, nav: true, tapNext: null },
-  treino: { crop: 1900, nav: false, tapNext: null },
+  hoje: { crop: 1880, nav: true, tapNext: 122 },
+  trilha: { crop: 2000, nav: true, tapNext: 195 },
+  exercicios: { crop: 1510, nav: true, tapNext: null },
+  treino: { crop: 1950, nav: false, tapNext: null },
 };
 
 // O aparelho: aro de aço (gradiente de 2 px, com a luz vindo de cima a esquerda), moldura preta de 6 px e a tela. 2 + 6 = os 8 px de
