@@ -177,7 +177,7 @@ export const CONFIG = {
   },
 
   checkout: {
-    url: "https://pay.hotmart.com/Y108171272A", // checkout da Hotmart: único destino de todos os CTAs
+    url: "https://pay.hotmart.com/Y108171272A?checkoutMode=10", // checkout da Hotmart: único destino de todos os CTAs
     confirmedUrl: true,
     trackingParam: "sck", // Hotmart: sck recebe utm_content (ou utm_campaign), ver buildCheckoutUrl
     confirmedParam: true,

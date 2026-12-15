@@ -27,7 +27,7 @@ test("cada secao tem o CTA proprio", () => {
   assert.deepEqual(
     [CONTENT.fold.cta, CONTENT.mirror.cta, CONTENT.roadmap.cta, CONTENT.closing.cta],
     [
-      "Quero parar de improvisar",
+      "Comprar acesso vitalício",
       "Quero meu protocolo de 12 semanas",
       "Garantir meu acesso vitalício",
       "Começar minhas 12 semanas agora",

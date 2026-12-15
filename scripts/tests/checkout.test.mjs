@@ -122,8 +122,10 @@ test("parametroRastreio sem parametroConfirmado true nao e acrescentado", () => 
 test("parametroRastreio vazio, so espacos ou nulo nao e acrescentado", () => {
   for (const trackingParam of ["", "   ", null]) {
     const url = busca(
-      comCheckout({ trackingParam, confirmedParam: true }, () =>
-        buildCheckoutUrl({ utm_content: "c" }),
+      // Base sem query: as chaves que sobram são só as acrescentadas.
+      comCheckout(
+        { url: "https://pay.hotmart.com/Y108", trackingParam, confirmedParam: true },
+        () => buildCheckoutUrl({ utm_content: "c" }),
       ),
     );
     assert.deepEqual(

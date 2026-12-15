@@ -32,7 +32,7 @@ const RED = { accent: "var(--crimson)", color: "#d2202c", onAccent: "var(--bone-
 // capa da primeira sessão de cada trilha do app Lithium (`readings` é o número de leituras da sessão 01 no catálogo do app); as três
 // seguintes são o painel com que abrem as abas da EU (Semana, Corpo e Social Vibe), sem botão nem números e sem os menus do app.
 export const COVERS = [
-  { kicker: "Hipertrofia · sessão 01", lines: SESSION, model: "dumbbell", ...RED, readings: 3 },
+  { kicker: "Hipertrofia · sessão 01", lines: SESSION, model: "dumbbell", ...RED, readings: 6 },
   {
     kicker: "Dieta básica · sessão 01",
     lines: SESSION,
@@ -40,7 +40,7 @@ export const COVERS = [
     accent: "var(--pest)",
     color: "#12a150",
     onAccent: "var(--void)",
-    readings: 2,
+    readings: 6,
   },
   {
     kicker: "Cuidado com o sono · sessão 01",
@@ -49,7 +49,7 @@ export const COVERS = [
     accent: "var(--vigil)",
     color: "#8b5cf6",
     onAccent: "var(--void)",
-    readings: 1,
+    readings: 6,
   },
   { kicker: "semana", lines: ["Semana"], model: "medal", ...RED, hasAction: false },
   { kicker: "corpo", lines: ["Corpo"], model: "profile", ...RED, hasAction: false },

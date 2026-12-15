@@ -113,7 +113,7 @@ export const CONTENT = {
     subheadline: {
       text: "Tudo o que você precisa para estruturar sua hipertrofia natural: treino, dieta e recuperação reunidos em um único aplicativo.",
     },
-    cta: "Quero parar de improvisar",
+    cta: "Comprar acesso vitalício",
     // Duas frases curtas na barra da base da dobra: o número em destaque e o que ele conta.
     highlights: [
       { valor: 3, label: "protocolos" },

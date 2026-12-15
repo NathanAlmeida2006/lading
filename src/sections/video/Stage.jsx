@@ -1,6 +1,6 @@
 import { GRAIN } from "../../app/ui.js";
 import { DotField } from "../../components/visuals/DotField.jsx";
-import { AppTrack } from "./AppTrack.jsx";
+import { AppTrack, APP_TRACK_URL } from "./AppTrack.jsx";
 import { SessionCover } from "./SessionCover.jsx";
 import { LithiumLogo, LOGO_URL } from "./LithiumLogo.jsx";
 import { prepareModel } from "./Model3D.jsx";
@@ -18,6 +18,7 @@ import {
 import { BEAT_MS, COVERS, STAGES, MUSIC_END, OBJECTS_3D, REPLAY_AFTER_MS } from "./timing.js";
 
 const logo = new Image();
+const track = new Image();
 
 /**
  * Baixa e lê os modelos antes do primeiro corte que os usa.
@@ -27,6 +28,9 @@ export function prepareModels() {
   // A logo é a máscara dos quadros de LithiumLogo: decodificada antes do corte, ela já está pronta no primeiro quadro. `logo` a segura na memória.
   logo.src = LOGO_URL;
   logo.decode().catch(() => {});
+  // A captura da Trilha fica 1 s na tela: baixada no clique, não no corte.
+  track.src = APP_TRACK_URL;
+  track.decode().catch(() => {});
   [...COVERS.map(({ model }) => model), ...OBJECTS_3D].forEach((model) =>
     prepareModel(model).catch(() => {}),
   );

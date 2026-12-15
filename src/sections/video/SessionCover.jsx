@@ -94,7 +94,7 @@ export function SessionCover({
         {hasAction && (
           <div className="relative z-2 flex flex-col items-center gap-4 px-(--respiro) pt-6 text-center">
             <span
-              className="inline-flex items-center justify-center gap-3 w-full max-w-105 min-h-15 px-6 py-3 bg-accent border border-accent rounded-xs font-secondary text-[18px] font-bold uppercase tracking-[0.04em]"
+              className="inline-flex items-center justify-center gap-3 w-full max-w-105 min-h-15 px-6 py-3 bg-accent border border-accent rounded-[14px] font-secondary text-[18px] font-bold uppercase tracking-[0.04em]"
               style={{ color: onAccent }}
             >
               Começar a leitura
