@@ -182,7 +182,7 @@ async function comPixel(corpo) {
 
 test("checkout nao confirmado: nenhum dos tres registra o clique; confirmado: cada um registra uma vez", async () => {
   await comRastreadores(async () => {
-    carga({ sessao: new Map([["fluor:consent", "true"]]), local: new Map() });
+    carga({ sessao: new Map(), local: new Map([["fluor:consent", "true"]]) });
     const m = await fresco();
     m.startMeasurement({});
     const conta = () => ({
@@ -393,10 +393,11 @@ test("Clarity e PostHog carregam na largada mesmo sem resposta; o Pixel da Meta 
   });
 });
 
-test("recusa fria: com false na sessao e cookies de uma visita anterior, a largada apaga os dos tres rastreadores e so o Pixel fica sem script", async () => {
+test("recusa fria: com false no localStorage e cookies de uma visita anterior, a largada apaga os dos tres rastreadores e so o Pixel fica sem script", async () => {
   await comRastreadores(async () => {
-    const sessao = new Map([["fluor:consent", "false"]]);
+    const sessao = new Map();
     const local = new Map([
+      ["fluor:consent", "false"],
       ["ph_phc_teste_posthog", "1"],
       ["__ph_opt_in_out_phc_teste", "1"],
     ]);
@@ -423,13 +424,90 @@ test("recusa fria: com false na sessao e cookies de uma visita anterior, a larga
         name,
       );
     }
-    assert.equal(local.size, 0);
+    assert.deepEqual([...local.keys()], ["fluor:consent"], "so a resposta do aviso sobra");
+  });
+});
+
+test("a resposta vive no localStorage (JSON): nova carga com sessionStorage vazio a mantem; o sessionStorage nao conta", async () => {
+  await comRastreadores(async () => {
+    const local = new Map();
+    carga({ sessao: new Map(), local });
+    let m = await fresco();
+    for (const [resposta, json] of [
+      [true, "true"],
+      [false, "false"],
+      [null, "null"],
+    ]) {
+      m.answerConsent(resposta);
+      assert.equal(local.get("fluor:consent"), json);
+      carga({ sessao: new Map(), local }); // outra aba ou carga: sessionStorage vazio, mesmo localStorage
+      m = await fresco();
+      assert.equal(m.readConsent(), resposta);
+    }
+    carga({ sessao: new Map([["fluor:consent", "true"]]), local: new Map() });
+    m = await fresco();
+    assert.equal(m.readConsent(), null, "sessionStorage nao e consultado");
+    m.answerConsent(true);
+    assert.equal(globalThis.window.sessionStorage.getItem("fluor:consent"), "true", "intocado");
+  });
+});
+
+test("loadTrackers antes de startMeasurement: cada script entra uma vez", async () => {
+  await comRastreadores(async () => {
+    const { scripts } = carga({ sessao: new Map(), local: new Map() });
+    const m = await fresco();
+    m.loadTrackers();
+    m.loadTrackers();
+    m.startMeasurement({});
+    assert.deepEqual(scripts.map((el) => new URL(el.src).hostname).sort(), [
+      "us.i.posthog.com",
+      "www.clarity.ms",
+    ]);
+  });
+});
+
+test("o loaded do PostHog marca ph=1 no Clarity; checkout confirmado sai por beacon; sem URL confirmada nada entra na fila", async () => {
+  await comRastreadores(async () => {
+    carga({ sessao: new Map(), local: new Map() });
+    globalThis.document.visibilityState = "hidden";
+    const m = await fresco();
+    m.startMeasurement({});
+    const tags = () =>
+      [...globalThis.window.clarity.q].filter((a) => a[0] === "set").map((a) => [...a]);
+    assert.deepEqual(tags(), [["set", "vis", "hidden"]]);
+    globalThis.window.posthog._i[0][1].loaded();
+    assert.deepEqual(tags(), [
+      ["set", "vis", "hidden"],
+      ["set", "ph", "1"],
+    ]);
+    const fila = () => globalThis.window.posthog.filter((a) => a[1] === "checkout_started");
+    const confirmada = CONFIG.checkout.confirmedUrl;
+    try {
+      CONFIG.checkout.confirmedUrl = false;
+      m.trackCheckoutStart("dobra");
+      assert.deepEqual(fila(), []);
+      CONFIG.checkout.confirmedUrl = true;
+      m.trackCheckoutStart("dobra");
+      assert.deepEqual(
+        fila().map((a) => [...a]),
+        [
+          [
+            "capture",
+            "checkout_started",
+            { cta_position: "dobra" },
+            { send_instantly: true, transport: "sendBeacon" },
+          ],
+        ],
+      );
+    } finally {
+      CONFIG.checkout.confirmedUrl = confirmada;
+    }
   });
 });
 
 test("video_started sai uma vez por carga, mesmo com Parar e um play novo", async () => {
   await comRastreadores(async () => {
-    carga({ sessao: new Map([["fluor:consent", "true"]]), local: new Map() });
+    carga({ sessao: new Map(), local: new Map([["fluor:consent", "true"]]) });
     const m = await fresco();
     m.startMeasurement({});
     m.trackVideoStart();
@@ -446,8 +524,8 @@ test("video_started sai uma vez por carga, mesmo com Parar e um play novo", asyn
 test("a URL e limpa antes de qualquer rastreador", async () => {
   await comRastreadores(async () => {
     const { log } = carga({
-      sessao: new Map([["fluor:consent", "true"]]),
-      local: new Map(),
+      sessao: new Map(),
+      local: new Map([["fluor:consent", "true"]]),
       href: "https://www.lithium.app.br/?email=a%40b.com&utm_source=facebook",
     });
     const m = await fresco();
@@ -458,11 +536,11 @@ test("a URL e limpa antes de qualquer rastreador", async () => {
 });
 
 // A ordem das assinaturas: o orquestrador carrega os scripts antes de o alcance decidir se cria o observador.
-test("com aceite na largada, ou no aceite depois dela, o alcance ja acha os scripts e observa na mesma resposta", async () => {
+test("o observador existe na largada, com ou sem aceite, e o aceite depois dela mantem a observacao", async () => {
   await comRastreadores(async () => {
-    CONFIG.clarity.id = null; // só o Pixel depende do aceite: com o Clarity ligado o observador já existiria antes dele
+    CONFIG.clarity.id = null; // mesmo sem Clarity e sem Pixel elegivel, o PostHog mede anonimo: o observador sempre existe
     for (const inicio of ["true", null]) {
-      carga({ sessao: new Map(inicio ? [["fluor:consent", inicio]] : []), local: new Map() });
+      carga({ sessao: new Map(), local: new Map(inicio ? [["fluor:consent", inicio]] : []) });
       const observados = [];
       globalThis.IntersectionObserver = class {
         observe(alvo) {
@@ -474,11 +552,11 @@ test("com aceite na largada, ou no aceite depois dela, o alcance ja acha os scri
       globalThis.document.getElementById = (id) => ({ id });
       const m = await fresco();
       m.startMeasurement({ oferta: { etapa: 7 } });
-      if (!inicio) {
-        assert.deepEqual(observados, [], "sem aceite nao existe observador");
-        m.answerConsent(true);
-      }
       assert.deepEqual(observados, ["oferta"], `largada com ${inicio}`);
+      if (!inicio) {
+        m.answerConsent(true);
+        assert.deepEqual(observados, ["oferta", "oferta"], "observador recriado no aceite");
+      }
     }
   });
 });
@@ -553,5 +631,38 @@ test("window.fbq trocado por nao-funcao: nada sai, nada lanca e a revogacao aind
       cookies.some((c) => c.startsWith("_fbp=; expires=Thu, 01 Jan 1970")),
       "cookie nao expirou",
     );
+  });
+});
+
+test("sem aceite (null ou false), secoes alcancadas nao geram nenhuma atividade do Pixel da Meta", async () => {
+  await comRastreadores(async () => {
+    for (const inicio of [null, "false"]) {
+      const { scripts } = carga({
+        sessao: new Map(),
+        local: new Map(inicio ? [["fluor:consent", inicio]] : []),
+      });
+      let entrega;
+      globalThis.IntersectionObserver = class {
+        constructor(callback) {
+          entrega = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+      globalThis.document.getElementById = (id) => ({ id });
+      const m = await fresco();
+      m.startMeasurement({ oferta: { etapa: 7 }, espelho: { etapa: 3, canonico: true } });
+      assert.ok(entrega, `observador ativo com ${inicio}`);
+      entrega([
+        { isIntersecting: true, target: { id: "oferta" } },
+        { isIntersecting: true, target: { id: "espelho" } },
+      ]);
+      assert.ok(
+        scripts.every((el) => !el.src.includes("facebook")),
+        `script da Meta injetado com ${inicio}`,
+      );
+      assert.equal(globalThis.window.fbq, undefined, `fbq criado com ${inicio}`);
+    }
   });
 });

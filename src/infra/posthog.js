@@ -69,9 +69,10 @@ const PERSISTENCE_FULL = "localStorage+cookie";
  * pelo `onerror`) desliga o PostHog desta carga, com um aviso no console. Um `window.posthog` de outra origem não é usado
  * nem sobrescrito.
  * @param {() => (boolean|null)} readConsent - Lê a resposta do consentimento; só `true` libera cookies e localStorage.
+ * @param {() => void} [onLoaded] - Chamado quando o SDK real termina o `init` (o `loaded` do PostHog), não quando o stub entra.
  * @returns {import("./contracts.js").PostHogPort} A porta do PostHog.
  */
-export function createPostHog(readConsent) {
+export function createPostHog(readConsent, onLoaded = () => {}) {
   let isInjected = false; // o SDK que ESTE módulo põe na página; `window.posthog` alheio não conta
   let hasFailed = false; // host inválido ou script bloqueado (adblock, CSP, rede): nada mais é tentado nem enfileirado nesta carga
   let isFullPersistence = false; // a persistência que o SDK tem agora: true = localStorage+cookie, false = memory
@@ -137,6 +138,12 @@ export function createPostHog(readConsent) {
       persistence: hasConsent ? PERSISTENCE_FULL : "memory", // sem aceite nada é gravado no aparelho (sem cookieless_mode: conflita com memory)
       person_profiles: "identified_only", // visitante anônimo não vira perfil, e identify() nunca é chamado
       disable_session_recording: true, // quem grava a visita é o Clarity (política de privacidade): dois gravadores pesariam no celular
+      // Produtos que a landing não usa: sem eles o SDK não baixa os módulos extras de pesquisa, tour e chat. O `array.js` já é
+      // a menor variante servida pelo host (as `no-external` são maiores); empacotar o slim do npm estouraria o RNF-L04.
+      disable_surveys: true,
+      disable_product_tours: true,
+      disable_conversations: true,
+      loaded: onLoaded,
       capture_pageview: true,
       capture_pageleave: true,
       before_send: stripEventUrls,
@@ -201,11 +208,12 @@ export function createPostHog(readConsent) {
    * Envia um evento (anônimo e em memória sem aceite); sem o SDK desta carga, não sai.
    * @param {Parameters<PostHogApi["capture"]>[0]} name - Nome do evento.
    * @param {Parameters<PostHogApi["capture"]>[1]} [properties] - Propriedades do evento.
+   * @param {Parameters<PostHogApi["capture"]>[2]} [options] - Opções de envio (ex.: `send_instantly` e `transport`).
    * @returns {void}
    */
-  function capture(name, properties) {
+  function capture(name, properties, options) {
     try {
-      getPostHog()?.capture(name, properties);
+      getPostHog()?.capture(name, properties, options);
     } catch {
       /* o tracker não derruba a página */
     }

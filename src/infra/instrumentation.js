@@ -29,11 +29,20 @@ const consent = createConsent();
 const pixel = createPixel(consent.readConsent);
 // `criativo` = utm_content do anuncio: filtra as gravações por criativo no painel do Clarity. A captura só guarda valor já
 // validado (mesma regra do checkout), então a URL nunca escreve texto livre na tag.
+// `vis` = a visibilidade da aba quando os rastreadores largam: o PostHog só conta o `$pageview` com a aba visível, e a tag
+// separa no Clarity as cargas que começaram escondidas.
 const clarity = createClarity(consent.readConsent, () => ({
   criativo: campaignParams.readCampaignParams().utm_content,
+  vis: document.visibilityState,
 }));
-const posthog = createPostHog(consent.readConsent);
-const reach = createReach({ subscribeToConsent: consent.subscribeToConsent, pixel, clarity });
+// `ph=1` no Clarity quando o SDK real do PostHog termina o `init`: sessão do Clarity sem a tag é visita que o PostHog não viu.
+const posthog = createPostHog(consent.readConsent, () => clarity.setTag("ph", "1"));
+const reach = createReach({
+  subscribeToConsent: consent.subscribeToConsent,
+  pixel,
+  clarity,
+  posthog,
+});
 
 /**
  * O orquestrador do consentimento: os três rastreadores, na mesma ordem, a cada resposta do aviso.
@@ -44,6 +53,14 @@ function syncTrackers() {
   clarity.loadClarity();
   posthog.loadPostHog();
 }
+
+/**
+ * Carrega os rastreadores já, antes da hidratação (client.jsx), e não no efeito do App: o SDK do PostHog pesa mais que o
+ * pacote da página e, baixado só depois de hidratar, chegava tarde para as visitas curtas. Idempotente: `startMeasurement`
+ * chama de novo e é quem assina o consentimento.
+ * @returns {void}
+ */
+export const loadTrackers = syncTrackers;
 
 /**
  * Hook: os parâmetros da visita (ver `createCampaignParams`).
@@ -85,7 +102,14 @@ export const answerConsent = consent.answerConsent;
  */
 export function trackCheckoutStart(ctaPosition) {
   if (CONFIG.checkout.confirmedUrl !== true) return;
-  posthog.capture("checkout_started", { cta_position: ctaPosition });
+  // Fora do lote de 3 s e por beacon: o clique leva à Hotmart na mesma aba, e o beacon sobrevive à saída da página.
+  // ponytail: clique antes de o SDK chegar fica na fila do stub e some com a página; se a tag `ph` mostrar perda relevante,
+  // enviar direto por `navigator.sendBeacon` ao endpoint de captura do PostHog.
+  posthog.capture(
+    "checkout_started",
+    { cta_position: ctaPosition },
+    { send_instantly: true, transport: "sendBeacon" },
+  );
   posthog.captureLog({
     body: "checkout intent recorded",
     level: "info",

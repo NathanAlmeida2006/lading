@@ -48,6 +48,21 @@ export const readSessionValue = (key) => readValue("sessionStorage", key);
 export const writeSessionValue = (key, value) => writeValue("sessionStorage", key, value);
 
 /**
+ * Lê um valor JSON do localStorage. Sem valor, ou com falha de leitura ou de decodificação, devolve `null`.
+ * @param {string} key - Chave gravada no localStorage.
+ * @returns {unknown} O valor decodificado, ou `null`.
+ */
+export const readLocalValue = (key) => readValue("localStorage", key);
+
+/**
+ * Grava um valor como JSON no localStorage. Falha de gravação é engolida: a página segue funcionando.
+ * @param {string} key - Chave do localStorage.
+ * @param {unknown} value - Valor a gravar, serializado como JSON.
+ * @returns {void}
+ */
+export const writeLocalValue = (key, value) => writeValue("localStorage", key, value);
+
+/**
  * Expira cookies pelo nome, no host e em cada sufixo de domínio dele. O rastreador grava no domínio registrável
  * (`.exemplo.com.br`) e o navegador só apaga com o mesmo `domain`. Sem lista de sufixos públicos: `domain=com.br` é
  * recusado pelo navegador e não faz mal.

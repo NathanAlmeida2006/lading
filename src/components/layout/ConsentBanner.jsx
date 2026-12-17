@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Component, useEffect, useState } from "react";
 import { CONFIG } from "../../infra/config.js";
 import { answerConsent, useConsent } from "../../infra/instrumentation.js";
 import { getDocumentUrl } from "../../infra/validation.js";
@@ -9,90 +9,92 @@ import { getDocumentUrl } from "../../infra/validation.js";
  * O Clarity (sessão e mapa de calor) e o PostHog (funil) carregam já no início, anônimos e sem cookies; o aceite só libera os
  * cookies deles. O pixel da Meta (marketing) continua esperando o aceite (o orquestrador está em instrumentation.js, não aqui).
  *
- * É um `<dialog>` modal com a página apagada atrás (pedido do gerente em 25/11/2026): só sai com uma resposta. "Recusar cookies"
- * é um botão do mesmo tamanho de "Aceitar cookies" (ambos em contorno), e não um link cinza no canto - o padrão
- * escuro custaria mais em confiança do que rende em evento. O consentimento continua tudo ou nada.
+ * Barra fixa na base, NÃO modal (decisão do dono em 16/12/2026, depois do primeiro dia de anúncio): o modal de 25/11/2026
+ * apagava a dobra e travava a rolagem e o CTA até a resposta. Com a barra aberta a página segue rolando e o CTA segue
+ * clicável; ela não rouba o foco (fica logo depois do "pular" na ordem do DOM) e não reabre sozinha. "Recusar" é um botão
+ * do mesmo tamanho e do mesmo contorno que "Aceitar": o consentimento continua tudo ou nada. A doca de venda fica oculta
+ * enquanto não há resposta (Dock.jsx), então as duas barras nunca disputam a base.
  *
  * Renderiza `null` no primeiro passe para não divergir do HTML pré-renderizado
  * (o servidor não sabe o que este visitante já respondeu).
  */
 const SHOW_DELAY_MS = 1500;
 
+const BAR =
+  "fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 " +
+  "pl-[max(--spacing(4),env(safe-area-inset-left))] pr-[max(--spacing(4),env(safe-area-inset-right))] " +
+  "pt-2.75 pb-[max(--spacing(2.75),env(safe-area-inset-bottom))] bg-surface-1 text-bone border-t border-line-strong " +
+  "animate-rise motion-reduce:animate-none";
+
 const BUTTON =
-  "inline-flex items-center justify-center min-h-12 px-4 py-2 border rounded-xs cursor-pointer text-center " +
-  "font-tertiary text-sm font-semibold text-bone";
+  "inline-flex items-center justify-center min-h-11 px-3 border border-line-strong rounded-xs cursor-pointer " +
+  "bg-transparent font-tertiary text-sm font-semibold text-bone";
 
 const PRIVACY_URL = getDocumentUrl(CONFIG.legal.privacyPolicy);
 
 /**
- * @returns {JSX.Element|null} Nada depois de respondido; o aviso enquanto a resposta não existe.
+ * @returns {JSX.Element|null} Nada depois de respondido; a barra enquanto a resposta não existe.
  */
-export function ConsentBanner() {
+function ConsentBar() {
   // A resposta mora em instrumentation.js, que também decide o pixel: aqui só se pergunta e se lê.
   const answer = useConsent();
   const isDecided = answer !== null;
 
-  // O aviso espera 1,5 s para não brigar com a primeira dobra.
+  // A barra espera 1,5 s para não brigar com a entrada da primeira dobra.
   const [isReady, setIsReady] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setIsReady(true), SHOW_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
-  const isVisible = isReady && !isDecided;
 
-  // `showModal` entrega de graça o fundo apagado, o bloqueio de cliques e o foco preso.
-  const dialog = useRef(null);
-  useEffect(() => {
-    if (!isVisible) return;
-    dialog.current.showModal();
-    dialog.current.querySelector("button").focus(); // o foco começa em "Recusar", não no link
-  }, [isVisible]);
-
-  if (!isVisible) return null;
+  if (!isReady || isDecided) return null;
 
   return (
-    <dialog
-      ref={dialog}
-      // Esc não responde pela pessoa. O Chrome fecha no segundo Esc mesmo assim: aí o aviso reabre.
-      onCancel={(event) => event.preventDefault()}
-      onClose={(event) => event.currentTarget.showModal()}
-      className="mt-auto mb-[max(--spacing(3),env(safe-area-inset-bottom))] mx-auto w-[calc(100%-var(--spacing)*6)] max-w-220 max-h-[calc(100dvh-var(--spacing)*6)] overflow-y-auto overscroll-contain p-4 sm:p-8 bg-surface-1 text-bone border border-line-strong rounded-xs backdrop:bg-[rgb(0_0_0/0.73)] animate-rise motion-reduce:animate-none"
-      aria-label="Aviso de cookies"
-      data-lenis-prevent
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
-        <div className="flex flex-col items-start gap-2 sm:flex-1">
-          <h2 className="font-secondary text-h2 uppercase">Você aceita cookies?</h2>
-          <p className="font-tertiary text-caption text-silver">
-            Com sua autorização, usamos cookies para análise e marketing. A medição anônima funciona
-            sem cookies.
-          </p>
-          {PRIVACY_URL && (
-            <a
-              className="font-tertiary text-caption underline underline-offset-4"
-              href={PRIVACY_URL}
-            >
-              Ler a política de privacidade
-            </a>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-none">
-          <button
-            type="button"
-            className={`${BUTTON} bg-transparent border-line-strong`}
-            onClick={() => answerConsent(false)}
-          >
-            Recusar cookies
-          </button>
-          <button
-            type="button"
-            className={`${BUTTON} bg-transparent border-line-strong`}
-            onClick={() => answerConsent(true)}
-          >
-            Aceitar cookies
-          </button>
-        </div>
+    <aside className={BAR} aria-label="Aviso de cookies">
+      <p className="w-full xs:w-auto xs:flex-1 min-w-0 font-tertiary text-caption [--text-caption:11.05px] text-silver text-center">
+        Aceitar uso de cookies para navegação?{" "}
+        {PRIVACY_URL && (
+          <a className="underline underline-offset-4 text-bone" href={PRIVACY_URL}>
+            Política de privacidade
+          </a>
+        )}
+      </p>
+      <div className="grid grid-cols-2 w-full gap-2 xs:flex xs:w-auto xs:flex-none">
+        <button type="button" className={BUTTON} onClick={() => answerConsent(false)}>
+          Recusar
+        </button>
+        <button type="button" className={BUTTON} onClick={() => answerConsent(true)}>
+          Aceitar
+        </button>
       </div>
-    </dialog>
+    </aside>
+  );
+}
+
+/**
+ * Isola o aviso: um erro dele (render ou efeito) some com a barra e nunca desmonta a página. Falha fechada: sem barra não
+ * há aceite, e o pixel da Meta, que espera o aceite, segue desligado. O React já registra o erro no console.
+ * @extends {Component<{children: import("react").ReactNode}, {hasFailed: boolean}>}
+ */
+class ConsentBoundary extends Component {
+  state = { hasFailed: false };
+
+  static getDerivedStateFromError() {
+    return { hasFailed: true };
+  }
+
+  render() {
+    return this.state.hasFailed ? null : this.props.children;
+  }
+}
+
+/**
+ * @returns {JSX.Element} A barra de consentimento, dentro da sua barreira de erro.
+ */
+export function ConsentBanner() {
+  return (
+    <ConsentBoundary>
+      <ConsentBar />
+    </ConsentBoundary>
   );
 }

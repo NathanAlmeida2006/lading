@@ -149,10 +149,11 @@ export function Menu() {
 
   return (
     <>
+      {/* Alvo de 44x44 px; as três barras seguem com 24px e no mesmo centro: o X do menu aberto ainda cai sobre elas. */}
       <a
         ref={trigger}
         href="#menu"
-        className="flex flex-col gap-[6px] w-6 h-8 pt-2 mr-2 cursor-pointer text-bone"
+        className="flex flex-col justify-center gap-[6px] w-11 h-11 px-2.5 -mr-0.5 cursor-pointer text-bone"
         aria-label="Abrir menu"
         aria-expanded={isOpen}
         aria-controls="menu"

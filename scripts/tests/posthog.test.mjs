@@ -91,6 +91,9 @@ test("sem resposta ou com recusa: um script so, init em memory, so funil, sem gr
       assert.equal(opcoes.persistence, "memory");
       assert.equal(opcoes.person_profiles, "identified_only");
       assert.equal(opcoes.disable_session_recording, true);
+      for (const flag of ["disable_surveys", "disable_product_tours", "disable_conversations"]) {
+        assert.equal(opcoes[flag], true, flag);
+      }
       assert.equal(opcoes.capture_pageview, true);
       assert.equal(opcoes.capture_pageleave, true);
       assert.equal("cookieless_mode" in opcoes, false);
@@ -208,11 +211,28 @@ test("capture e captureLog saem no modo anonimo, so com o SDK desta carga", () =
     ph.capture("antes");
     ph.loadPostHog();
     ph.capture("faq_opened", { faq_position: 2 });
+    ph.capture("checkout_started", { cta_position: "topo" }, { send_instantly: true });
     ph.captureLog({ body: "x", level: "info" });
     assert.deepEqual(amb.fila(), [
-      ["capture", "faq_opened", { faq_position: 2 }],
+      ["capture", "faq_opened", { faq_position: 2 }, undefined],
+      ["capture", "checkout_started", { cta_position: "topo" }, { send_instantly: true }],
       ["captureLog", { body: "x", level: "info" }],
     ]);
+  } finally {
+    amb.restaurar();
+  }
+});
+
+test("loaded do init e o onLoaded recebido", () => {
+  const amb = ambiente();
+  try {
+    let chamadas = 0;
+    createPostHog(
+      () => null,
+      () => chamadas++,
+    ).loadPostHog();
+    globalThis.window.posthog._i[0][1].loaded();
+    assert.equal(chamadas, 1);
   } finally {
     amb.restaurar();
   }

@@ -1,4 +1,4 @@
-// Porta da LGPD (src/infra/instrumentation.js): exatamente os 10 nomes, cada um função; imports frescos não dividem consentimento;
+// Porta da LGPD (src/infra/instrumentation.js): exatamente os 11 nomes, cada um função; imports frescos não dividem consentimento;
 // os módulos de src/infra/ não voltam a importar a porta nem os três rastreadores se importam entre si.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,6 +20,7 @@ const PORTA = [
   "trackFaqOpen",
   "trackVideoStart",
   "startMeasurement",
+  "loadTrackers",
 ].sort();
 
 // Imports relativos de um arquivo: `from "./x"`, `import "./x"` e `import("./x")`.
@@ -36,7 +37,7 @@ function importsRelativos(arquivo) {
   return achados;
 }
 
-test("instrumentation.js exporta exatamente os 10 nomes da porta", async () => {
+test("instrumentation.js exporta exatamente os 11 nomes da porta", async () => {
   const modulo = await import("../../src/infra/instrumentation.js");
   assert.deepEqual(Object.keys(modulo).sort(), PORTA);
 });

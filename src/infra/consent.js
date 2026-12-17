@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { readSessionValue, writeSessionValue } from "./storage.js";
+import { readLocalValue, writeLocalValue } from "./storage.js";
 
+// No localStorage (decisão do dono em 16/12/2026): a resposta vale entre visitas, e o aviso não volta a cada aba nova. Trocar a
+// resposta é pelo "Gerenciar cookies" do rodapé (`answerConsent(null)`).
 const CONSENT_STORAGE_KEY = "fluor:consent";
 
 /* -------------------------------------------------------------------------
@@ -25,7 +27,7 @@ export function createConsent() {
    */
   function readConsent() {
     if (consent === undefined) {
-      const stored = readSessionValue(CONSENT_STORAGE_KEY);
+      const stored = readLocalValue(CONSENT_STORAGE_KEY);
       consent = typeof stored === "boolean" ? stored : null;
     }
     return consent ?? null;
@@ -58,7 +60,7 @@ export function createConsent() {
    */
   function answerConsent(accepted) {
     consent = accepted === null ? null : accepted === true;
-    writeSessionValue(CONSENT_STORAGE_KEY, consent);
+    writeLocalValue(CONSENT_STORAGE_KEY, consent);
     for (const subscriber of [...subscribers]) {
       try {
         subscriber();

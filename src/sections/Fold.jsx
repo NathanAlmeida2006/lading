@@ -88,16 +88,21 @@ export function Fold() {
       <div
         className={`${ENVELOPE} painel__rodape absolute inset-x-0 bottom-4 z-1 flex items-end justify-between gap-4 text-silver tela-rasa:hidden ${ENTER_CLASS} [--delay:160ms]`}
       >
-        <span
-          className="flex flex-col gap-0.5 text-silver font-secondary text-overline uppercase"
-          aria-hidden="true"
+        {/* Um link de verdade, e não enfeite: a seta animada parece clicável, e o toque nela era clique morto no Clarity. */}
+        <a
+          href="#video"
+          className="flex flex-col gap-0.5 min-h-11 min-w-11 text-silver font-secondary text-overline uppercase"
+          aria-label="Rolar pra ver o vídeo"
         >
           <span>rolar</span>
           <span>pra ver</span>
-          <span className="block mt-1 text-silver font-tertiary text-[18px] leading-none animate-arrow motion-reduce:animate-none">
+          <span
+            className="block mt-1 text-silver font-tertiary text-[18px] leading-none animate-arrow motion-reduce:animate-none"
+            aria-hidden="true"
+          >
             &#8595;
           </span>
-        </span>
+        </a>
         <ul className={RAW_NUMBERS} role="list">
           {CONTENT.fold.highlights.map(({ valor, label }) => (
             <li key={label}>

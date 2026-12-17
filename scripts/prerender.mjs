@@ -248,6 +248,34 @@ if (/<\/style/i.test(css)) {
 }
 saida = saida.replace(ligacao[0], () => `<style>${css}</style>`);
 
+// Origens do PostHog: a de ingestão e, no host da nuvem (`us.i.posthog.com`), a de assets, de onde vem o `array.js`.
+// Entram no preconnect (logo abaixo) e na CSP (no fim).
+const posthogHost = process.env.VITE_POSTHOG_HOST;
+const posthogOrigins = new Set();
+if (posthogHost) {
+  const posthogUrl = new URL(posthogHost);
+  posthogOrigins.add(posthogUrl.origin);
+  if (/^[^.]+\.i\./.test(posthogUrl.hostname)) {
+    const assetsUrl = new URL(posthogUrl);
+    assetsUrl.hostname = assetsUrl.hostname.replace(/^([^.]+)\.i\./, "$1-assets.i.");
+    posthogOrigins.add(assetsUrl.origin);
+  }
+}
+
+// Preconnect logo depois do charset: os scripts dos rastreadores só são pedidos quando o pacote roda, e o DNS e o TLS dos
+// hosts deles já ficam prontos. `crossorigin` no PostHog porque o script e a ingestão dele vão em modo CORS; o Clarity
+// (`www.clarity.ms`, fixo em src/infra/clarity.js, e o id dele é obrigatório acima) pede o script sem CORS.
+const preconnects = [
+  ...[...posthogOrigins].map((origem) => `<link rel="preconnect" href="${origem}" crossorigin />`),
+  '<link rel="preconnect" href="https://www.clarity.ms" />',
+].join("");
+const charset = saida.match(/<meta charset[^>]*>/i);
+if (!charset) {
+  console.error("prerender  <meta charset> nao encontrado em index.html");
+  process.exit(1);
+}
+saida = saida.replace(charset[0], (meta) => `${meta}${preconnects}`);
+
 await writeFile(molde, saida, "utf8");
 
 // A CSP de public/_headers admite o script inline só pelo hash; script alterado sem atualizar o _headers seria bloqueado em silêncio na borda.
@@ -279,15 +307,7 @@ if (falhasCsp.length) {
   process.exit(1);
 }
 
-const posthogHost = process.env.VITE_POSTHOG_HOST;
-if (posthogHost) {
-  const posthogUrl = new URL(posthogHost);
-  const posthogOrigins = new Set([posthogUrl.origin]);
-  if (/^[^.]+\.i\./.test(posthogUrl.hostname)) {
-    const assetsUrl = new URL(posthogUrl);
-    assetsUrl.hostname = assetsUrl.hostname.replace(/^([^.]+)\.i\./, "$1-assets.i.");
-    posthogOrigins.add(assetsUrl.origin);
-  }
+if (posthogOrigins.size) {
   const origens = [...posthogOrigins].join(" ");
   const caminhoCabecalhos = join(raiz, "dist", "_headers");
   let cabecalhos = await readFile(caminhoCabecalhos, "utf8");

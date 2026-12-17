@@ -106,6 +106,24 @@ test("aceitar na sessao e depois retirar: granted, depois denied, e _clck e _cls
   }
 });
 
+test("tag vis segue document.visibilityState e some quando indefinida", () => {
+  for (const [vis, esperado] of [
+    ["hidden", [["set", "vis", "hidden"]]],
+    [undefined, []],
+  ]) {
+    const { restaurar } = ambiente();
+    try {
+      createClarity(
+        () => null,
+        () => ({ vis }),
+      ).loadClarity();
+      assert.deepEqual(fila(), [NEGADO, ...esperado]);
+    } finally {
+      restaurar();
+    }
+  }
+});
+
 test("clarity de outra origem nao e assumido nem sobrescrito", () => {
   const { scripts, restaurar } = ambiente();
   try {

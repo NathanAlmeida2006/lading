@@ -55,7 +55,7 @@
 /**
  * @typedef PostHogPort A porta do PostHog (eventos de produto e logs).
  * @property {() => void} loadPostHog - Carrega o SDK, uma vez, sem esperar o aviso (persistência em memória); o aceite passa para localStorage+cookie, e a recusa apaga o que ele gravou.
- * @property {(name: Parameters<import("posthog-js").PostHog["capture"]>[0], properties?: Parameters<import("posthog-js").PostHog["capture"]>[1]) => void} capture - Envia um evento (anônimo, em memória, sem aceite).
+ * @property {(name: Parameters<import("posthog-js").PostHog["capture"]>[0], properties?: Parameters<import("posthog-js").PostHog["capture"]>[1], options?: Parameters<import("posthog-js").PostHog["capture"]>[2]) => void} capture - Envia um evento (anônimo, em memória, sem aceite); `options` vai ao SDK como está.
  * @property {(options: Parameters<import("posthog-js").PostHog["captureLog"]>[0]) => void} captureLog - Envia um log.
  */
 

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createReach } from "../../src/infra/reach.js";
 
-function measure({ isPixelOn, isClarityOn }) {
+function measure({ isPixelOn, isClarityOn, phEvents = [] }) {
   const before = {
     IntersectionObserver: globalThis.IntersectionObserver,
     document: globalThis.document,
@@ -23,6 +23,7 @@ function measure({ isPixelOn, isClarityOn }) {
   try {
     const stop = createReach({
       subscribeToConsent: () => () => {},
+      posthog: { capture: (...args) => phEvents.push(args) },
       pixel: {
         isEligible: () => isPixelOn,
         loadPixel() {},
@@ -71,6 +72,7 @@ test("o alcance nao carrega nem revoga rastreador: so observa as secoes", () => 
   try {
     const stop = createReach({
       subscribeToConsent: () => () => {},
+      posthog: { capture() {} },
       pixel: {
         isEligible: () => true,
         loadPixel: () => chamadas.push("pixel"),
@@ -89,6 +91,48 @@ test("o alcance nao carrega nem revoga rastreador: so observa as secoes", () => 
   }
 });
 
-test("sem nenhum dos dois, nao existe observador", () => {
-  assert.equal(measure({ isPixelOn: false, isClarityOn: false }).hasObserver, false);
+test("sem nenhum dos dois, o observador existe e o PostHog recebe a secao uma vez", () => {
+  const phEvents = [];
+  const r = measure({ isPixelOn: false, isClarityOn: false, phEvents });
+  assert.equal(r.hasObserver, true);
+  assert.deepEqual(phEvents, [["section_reached", { section_id: "oferta", stage: 7 }]]);
+  assert.deepEqual(r.pixelEvents, []);
+  assert.deepEqual(r.clarityEvents, []);
+});
+
+test("section_reached sai uma vez por secao, mesmo com o observador recriado na mudanca do consentimento", () => {
+  const before = {
+    IntersectionObserver: globalThis.IntersectionObserver,
+    document: globalThis.document,
+  };
+  const delivers = [];
+  globalThis.IntersectionObserver = class {
+    constructor(cb) {
+      delivers.push(cb);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  globalThis.document = { getElementById: (id) => ({ id }) };
+  const phEvents = [];
+  let notify;
+  try {
+    createReach({
+      subscribeToConsent: (fn) => ((notify = fn), () => {}),
+      posthog: { capture: (...args) => phEvents.push(args) },
+      pixel: { isEligible: () => false, sendEvent: () => false },
+      clarity: { isEligible: () => false, sendEvent: () => true },
+    }).startMeasurement({ oferta: { etapa: 7 }, faq: { etapa: 5 } });
+    const hit = (id) => ({ isIntersecting: true, target: { id } });
+    delivers[0]([hit("oferta"), hit("oferta"), { isIntersecting: false, target: { id: "faq" } }]);
+    notify();
+    delivers[1]([hit("oferta"), hit("faq"), hit("fora")]);
+    assert.deepEqual(phEvents, [
+      ["section_reached", { section_id: "oferta", stage: 7 }],
+      ["section_reached", { section_id: "faq", stage: 5 }],
+    ]);
+  } finally {
+    Object.assign(globalThis, before);
+  }
 });
