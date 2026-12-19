@@ -2,8 +2,8 @@
 // O relógio é falso (Date e setTimeout por mock.timers); a TIMELINE e o getBeatTime vêm de timing.js.
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { scheduleStages } from "../../src/sections/video/schedule.js";
-import { TIMELINE, getBeatTime, DO_IT_BEAT, MUSIC_END } from "../../src/sections/video/timing.js";
+import { scheduleLoop, scheduleStages } from "../../src/sections/video/schedule.js";
+import { TIMELINE, getBeatTime, DO_IT_BEAT, LOOP_MS } from "../../src/sections/video/timing.js";
 
 // Roda `fn(t0)` com Date e setTimeout falsos; `t0` é o relógio do clique. Sempre desfaz o mock.
 function comRelogio(fn) {
@@ -81,7 +81,7 @@ test("cancelar limpa os timers pendentes; cancelar de novo nao lanca", () =>
     assert.ok(before >= 1 && before < TIMELINE.length, "o cancelamento deve pegar a linha no meio");
     agenda.cancel();
     assert.doesNotThrow(() => agenda.cancel());
-    mock.timers.tick(instante(getBeatTime(DO_IT_BEAT)) + MUSIC_END.duration);
+    mock.timers.tick(instante(LOOP_MS));
     assert.equal(disparos.length, before, "nada dispara depois de cancelar");
   }));
 
@@ -90,7 +90,7 @@ test("cancelar antes do primeiro tick nao lanca e nao dispara nada", () =>
     const disparos = [];
     const agenda = scheduleStages(TIMELINE, t0, (e) => disparos.push(e), Date.now);
     assert.doesNotThrow(() => agenda.cancel());
-    mock.timers.tick(instante(getBeatTime(DO_IT_BEAT)) + MUSIC_END.duration);
+    mock.timers.tick(instante(LOOP_MS));
     assert.deepEqual(disparos, []);
   }));
 
@@ -141,4 +141,29 @@ test("onStage recebe o numero do estagio, nao o indice da TIMELINE (TIMELINE sin
     scheduleStages(linhaSintetica, t0, (e) => disparos.push(e), Date.now);
     mock.timers.tick(instante(getBeatTime(3)) + 1);
     assert.deepEqual(disparos, [7, 4]);
+  }));
+
+test("the preview loops from the first stage and cancellation prevents the next round", () =>
+  comRelogio((t0) => {
+    const frames = [];
+    const stop = scheduleLoop((frame) => frames.push(frame), Date.now);
+
+    mock.timers.tick(0);
+    assert.equal(frames[0].stage, estagios[0]);
+    assert.equal(frames[0].origin, t0);
+    mock.timers.tick(LOOP_MS - 1);
+    assert.deepEqual(
+      frames.map(({ stage }) => stage),
+      estagios,
+    );
+    mock.timers.tick(1);
+    mock.timers.tick(0);
+    assert.equal(frames.length, estagios.length + 1);
+    assert.equal(frames.at(-1).stage, estagios[0]);
+    assert.equal(frames.at(-1).origin, t0 + LOOP_MS);
+    assert.equal(frames.at(-1).times[estagios[0]], t0 + LOOP_MS);
+
+    stop();
+    mock.timers.tick(2 * LOOP_MS);
+    assert.equal(frames.length, estagios.length + 1);
   }));

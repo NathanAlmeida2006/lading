@@ -1,8 +1,7 @@
 import { CONTENT } from "../content/content.js";
-import { DotField } from "../components/visuals/DotField.jsx";
 import { Frame } from "../components/ui/Frame.jsx";
 import { Thread } from "../components/ui/Thread.jsx";
-import { BLOCK, ENVELOPE, OUTLINED, padTwoDigits } from "../app/ui.js";
+import { BLOCK, ENVELOPE, HEADING_GAP, OUTLINED, padTwoDigits, SECTION_GAP } from "../app/ui.js";
 
 const { title, shortVideos, news, open, videos, shorts, newsItem } = CONTENT.vibe;
 
@@ -26,7 +25,7 @@ const Cover = ({ src, position: pos }) => (
 function Clip({ title, source, src, position: pos, avatar }) {
   return (
     <li className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 gap-y-1 content-start">
-      <div className="relative col-span-full mb-2 aspect-video overflow-clip bg-surface-1 border border-line md:rounded-xl">
+      <div className="relative col-span-full mb-2 aspect-video overflow-clip rounded-detail border border-line bg-surface-1">
         <Cover src={src} position={pos} />
       </div>
       <img
@@ -50,7 +49,7 @@ function Clip({ title, source, src, position: pos, avatar }) {
 function Short({ title, source, src, position: pos }) {
   return (
     <li className="flex-1 min-w-0 max-w-50 md:flex-none md:w-47.5 snap-start grid gap-2 content-start">
-      <span className="relative flex flex-col justify-end aspect-[9/16] overflow-clip rounded-xl bg-surface-1 border border-line p-3">
+      <span className="relative flex flex-col justify-end aspect-[9/16] overflow-clip rounded-detail bg-surface-1 border border-line p-3">
         <Cover src={src} position={pos} />
         <span
           className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-b from-transparent to-void/90"
@@ -65,14 +64,14 @@ function Short({ title, source, src, position: pos }) {
   );
 }
 
-/** A notícia: cartão de 475 px, foto numa área própria (em cima no celular, à esquerda no monitor) e o texto ao lado. */
+/** A notícia: foto em cima no celular, à esquerda no monitor. O cartão acompanha a altura do conteúdo. */
 function News({ index, title, summary, source, src, position: pos }) {
   return (
-    <li className="flex flex-col h-118.75 overflow-clip bg-surface-1 border border-line-strong md:flex-row">
-      <span className="relative block flex-none h-47.5 overflow-clip bg-line md:h-auto md:w-[45%]">
+    <li className="flex flex-col overflow-clip rounded-card border border-line bg-surface-1 md:min-h-64 md:flex-row">
+      <span className="relative block aspect-video flex-none overflow-clip bg-line md:aspect-auto md:w-[45%]">
         <Cover src={src} position={pos} />
       </span>
-      <span className="flex flex-col flex-1 min-h-0 gap-3 p-5 md:p-6">
+      <span className="flex flex-col flex-1 min-h-0 gap-3 p-4 md:p-6">
         <span className="font-tertiary font-bold text-[13px] leading-none tabular-nums text-silver">
           {padTwoDigits(index)}
         </span>
@@ -102,18 +101,16 @@ export function SocialVibe() {
   return (
     <section
       id="social-vibe"
-      className={`${BLOCK} isolate pb-16 md:pb-24`}
+      className={`${BLOCK} isolate flex flex-col ${SECTION_GAP}`}
       aria-labelledby="social-vibe-titulo"
     >
-      <DotField variant="estelar" />
-
-      <div className="relative z-1 py-20 md:py-32">
+      <header className="relative z-1 py-4 md:py-6">
         <Frame entrance="js" />
-        <div className={`${ENVELOPE} flex flex-col items-start gap-3`}>
+        <div className={`${ENVELOPE} flex flex-col items-start ${HEADING_GAP}`}>
           <Thread />
           <h2
             id="social-vibe-titulo"
-            className="flex flex-col w-full my-2 font-secondary font-extrabold uppercase tracking-[0.01em] leading-[1.04] text-bone text-[length:clamp(72px,20vw,200px)]"
+            className="flex flex-col w-full font-secondary font-extrabold uppercase tracking-[0.01em] leading-[1.04] text-bone text-[length:clamp(72px,20vw,200px)]"
             aria-label={title.join(" ")}
           >
             {title.map((line, i) => (
@@ -124,16 +121,16 @@ export function SocialVibe() {
           </h2>
           <Thread />
         </div>
-      </div>
+      </header>
 
-      <div className={`${ENVELOPE} relative z-1 grid gap-10 pt-7 md:gap-12`}>
-        <ol className="grid gap-x-6 gap-y-8 list-none p-0 m-0 md:grid-cols-2">
+      <div className={`${ENVELOPE} relative z-1 grid ${SECTION_GAP}`}>
+        <ol className="grid gap-4 md:gap-6 list-none m-0 p-0 md:grid-cols-2">
           {videos.map((video) => (
             <Clip key={video.title} {...video} />
           ))}
         </ol>
 
-        <section className="grid gap-4">
+        <section className={`grid ${HEADING_GAP}`}>
           <h3 className={`${H3} flex items-center gap-2 normal-case`}>
             <svg
               viewBox="0 0 24 24"
@@ -149,14 +146,14 @@ export function SocialVibe() {
             </svg>
             {shortVideos}
           </h3>
-          <ol className="flex gap-3 overflow-x-auto list-none p-0 m-0 snap-x snap-mandatory [scrollbar-width:none]">
+          <ol className="flex gap-4 md:gap-6 overflow-x-auto list-none p-0 m-0 snap-x snap-mandatory [scrollbar-width:none]">
             {shorts.map((short) => (
               <Short key={short.title} {...short} />
             ))}
           </ol>
         </section>
 
-        <section className="grid gap-6">
+        <section className={`grid ${HEADING_GAP}`}>
           <h3 className={H3}>{news}</h3>
           <ol className="flex flex-col gap-4 list-none p-0 m-0">
             <News index={1} {...newsItem} />

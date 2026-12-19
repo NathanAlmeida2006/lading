@@ -13,15 +13,12 @@ import { MotionPause } from "../components/visuals/MotionPause.jsx";
 import { Fold } from "../sections/Fold.jsx";
 import { ValueStack } from "../sections/ValueStack.jsx";
 import { AppShowcase } from "../sections/AppShowcase.jsx";
+import { DemoInvite } from "../sections/DemoInvite.jsx";
 import { Proof } from "../sections/Proof.jsx";
-import { Spectrum } from "../sections/Spectrum.jsx";
 import { Mirror } from "../sections/Mirror.jsx";
 import { SocialVibe } from "../sections/SocialVibe.jsx";
-import { Batch } from "../sections/Batch.jsx";
-import { Weeks } from "../sections/Weeks.jsx";
 import { Video } from "../sections/video/Video.jsx";
 import { Objections } from "../sections/Objections.jsx";
-import { Closing } from "../sections/Closing.jsx";
 import { LegalFooter } from "../sections/LegalFooter.jsx";
 
 import { startMeasurement } from "../infra/instrumentation.js";
@@ -62,18 +59,14 @@ export function App() {
 
       <main id="conteudo">
         <Fold />
-        <Video />
         <AppShowcase />
+        <DemoInvite />
+        <Video />
         <Mirror />
-        <Spectrum />
         {SECTIONS_BY_ID["social-vibe"].isPresent && <SocialVibe />}
-        <Batch />
         {SECTIONS_BY_ID["prova-social"].isPresent && <Proof />}
-        {SECTIONS_BY_ID.mapa.isPresent && <Weeks />}
-        <Objections />
-        {/* A única oferta é preço da página: depois da dor, do mecanismo, do valor e das objeções. A doca não a esconde. */}
         <ValueStack />
-        <Closing />
+        <Objections />
       </main>
 
       <LegalFooter />

@@ -7,7 +7,7 @@ import { CONTENT } from "../../content/content.js";
 const DOCK_BAR =
   "doca hidden js:flex fixed inset-x-0 bottom-0 z-15 flex-wrap items-center justify-between gap-3 " +
   "pl-[max(--spacing(4),env(safe-area-inset-left))] pr-[max(--spacing(4),env(safe-area-inset-right))] " +
-  "pt-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] bg-surface-1 text-bone border-t border-line-strong " +
+  "pt-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] rounded-t-dialog bg-surface-1 text-bone border-t border-line-strong " +
   "translate-y-full opacity-0 transition-[translate,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] " +
   "data-ativa:translate-y-0 data-ativa:opacity-100";
 
@@ -19,9 +19,9 @@ const DOCK_BAR =
  * navegação a sacrificar (RF-L01), então a troca é só ganho.
  *
  * Ela é o CTA de quando não há CTA: só entra na janela do meio da página, com a dobra, a régua do
- * manifesto, o botão do fechamento e o rodapé fora da tela, e nunca com o aviso de
- * cookies aberto. Os botões do espelho, do mapa e da oferta NÃO são observados: com eles a doca pode
- * dividir a tela (pendência B3, decisão do gerente). Entra e sai deslizando, com
+ * manifesto e o rodapé fora da tela, e nunca com o aviso de cookies aberto.
+ * Os botões do espelho e da oferta podem dividir a tela com a doca.
+ * Entra e sai deslizando, com
  * ease suave de 500 ms. Três coisas que ela NÃO faz, cada uma uma trava: nenhuma barra
  * de progresso (o §3.5 proíbe), o rótulo não troca com a seção (RF-L10), e sem
  * JavaScript ela não existe (`hidden js:flex`). Uma doca em CSS puro comeria

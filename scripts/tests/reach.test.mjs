@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createReach } from "../../src/infra/reach.js";
 
-function measure({ isPixelOn, isClarityOn, phEvents = [] }) {
+function measure({ isPixelOn, isClarityOn }) {
   const before = {
     IntersectionObserver: globalThis.IntersectionObserver,
     document: globalThis.document,
@@ -17,13 +17,17 @@ function measure({ isPixelOn, isClarityOn, phEvents = [] }) {
     unobserve() {}
     disconnect() {}
   };
-  globalThis.document = { getElementById: (id) => ({ id }) };
+  globalThis.document = {
+    querySelector() {},
+    addEventListener() {},
+    removeEventListener() {},
+    getElementById: (id) => ({ id }),
+  };
   const clarityEvents = [];
   const pixelEvents = [];
   try {
     const stop = createReach({
       subscribeToConsent: () => () => {},
-      posthog: { capture: (...args) => phEvents.push(args) },
       pixel: {
         isEligible: () => isPixelOn,
         loadPixel() {},
@@ -45,16 +49,16 @@ function measure({ isPixelOn, isClarityOn, phEvents = [] }) {
   }
 }
 
-test("com o Pixel bloqueado, a oferta ainda manda viu_preco ao Clarity, uma vez", () => {
+test("Offer reach without Meta Pixel does not imply a price view", () => {
   const r = measure({ isPixelOn: false, isClarityOn: true });
-  assert.deepEqual(r.clarityEvents, ["viu_preco"]);
+  assert.deepEqual(r.clarityEvents, ["viu_oferta"]);
   assert.deepEqual(r.pixelEvents, []);
 });
 
-test("com os dois ligados, sai um ViewContent e um viu_preco", () => {
+test("Both providers record offer reach once, independently of price visibility", () => {
   const r = measure({ isPixelOn: true, isClarityOn: true });
   assert.deepEqual(r.pixelEvents, ["ViewContent"]);
-  assert.deepEqual(r.clarityEvents, ["viu_preco"]);
+  assert.deepEqual(r.clarityEvents, ["viu_oferta"]);
 });
 
 test("o alcance nao carrega nem revoga rastreador: so observa as secoes", () => {
@@ -68,11 +72,15 @@ test("o alcance nao carrega nem revoga rastreador: so observa as secoes", () => 
     unobserve() {}
     disconnect() {}
   };
-  globalThis.document = { getElementById: (id) => ({ id }) };
+  globalThis.document = {
+    querySelector() {},
+    addEventListener() {},
+    removeEventListener() {},
+    getElementById: (id) => ({ id }),
+  };
   try {
     const stop = createReach({
       subscribeToConsent: () => () => {},
-      posthog: { capture() {} },
       pixel: {
         isEligible: () => true,
         loadPixel: () => chamadas.push("pixel"),
@@ -91,16 +99,63 @@ test("o alcance nao carrega nem revoga rastreador: so observa as secoes", () => 
   }
 });
 
-test("sem nenhum dos dois, o observador existe e o PostHog recebe a secao uma vez", () => {
-  const phEvents = [];
-  const r = measure({ isPixelOn: false, isClarityOn: false, phEvents });
+test("The observer remains available with both providers blocked", () => {
+  const r = measure({ isPixelOn: false, isClarityOn: false });
   assert.equal(r.hasObserver, true);
-  assert.deepEqual(phEvents, [["section_reached", { section_id: "oferta", stage: 7 }]]);
   assert.deepEqual(r.pixelEvents, []);
   assert.deepEqual(r.clarityEvents, []);
 });
 
-test("section_reached sai uma vez por secao, mesmo com o observador recriado na mudanca do consentimento", () => {
+test("The price event requires the offer block and half of the amount in the active tab once", () => {
+  const before = {
+    IntersectionObserver: globalThis.IntersectionObserver,
+    document: globalThis.document,
+  };
+  const amount = {};
+  const offer = { querySelector: () => amount };
+  let deliver;
+  globalThis.IntersectionObserver = class {
+    constructor(cb, options) {
+      if (Array.isArray(options.threshold)) deliver = cb; // o observador do preco
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  globalThis.document = {
+    addEventListener() {},
+    removeEventListener() {},
+    hidden: false,
+    querySelector: () => offer,
+    getElementById: () => null,
+  };
+  const events = [];
+  try {
+    createReach({
+      subscribeToConsent: () => () => {},
+      pixel: { isEligible: () => false, sendEvent: () => false },
+      clarity: { isEligible: () => true, sendEvent: (name) => events.push(name) },
+    }).startMeasurement();
+    const see = (isIntersecting, intersectionRatio) =>
+      deliver([
+        { target: offer, isIntersecting },
+        { target: amount, intersectionRatio },
+      ]);
+    see(true, 0.49);
+    see(false, 1);
+    globalThis.document.hidden = true;
+    see(true, 1);
+    assert.deepEqual(events, []);
+    globalThis.document.hidden = false;
+    see(true, 0.5);
+    see(true, 1);
+    assert.deepEqual(events, ["viu_preco"]);
+  } finally {
+    Object.assign(globalThis, before);
+  }
+});
+
+test("Section reach survives observer recreation on consent changes", () => {
   const before = {
     IntersectionObserver: globalThis.IntersectionObserver,
     document: globalThis.document,
@@ -114,24 +169,25 @@ test("section_reached sai uma vez por secao, mesmo com o observador recriado na 
     unobserve() {}
     disconnect() {}
   };
-  globalThis.document = { getElementById: (id) => ({ id }) };
-  const phEvents = [];
+  globalThis.document = {
+    querySelector() {},
+    addEventListener() {},
+    removeEventListener() {},
+    getElementById: (id) => ({ id }),
+  };
+  const events = [];
   let notify;
   try {
     createReach({
       subscribeToConsent: (fn) => ((notify = fn), () => {}),
-      posthog: { capture: (...args) => phEvents.push(args) },
       pixel: { isEligible: () => false, sendEvent: () => false },
-      clarity: { isEligible: () => false, sendEvent: () => true },
+      clarity: { isEligible: () => true, sendEvent: (name) => events.push(name) },
     }).startMeasurement({ oferta: { etapa: 7 }, faq: { etapa: 5 } });
     const hit = (id) => ({ isIntersecting: true, target: { id } });
-    delivers[0]([hit("oferta"), hit("oferta"), { isIntersecting: false, target: { id: "faq" } }]);
+    delivers[1]([hit("oferta"), hit("oferta"), { isIntersecting: false, target: { id: "faq" } }]);
     notify();
-    delivers[1]([hit("oferta"), hit("faq"), hit("fora")]);
-    assert.deepEqual(phEvents, [
-      ["section_reached", { section_id: "oferta", stage: 7 }],
-      ["section_reached", { section_id: "faq", stage: 5 }],
-    ]);
+    delivers[2]([hit("oferta"), hit("faq"), hit("fora")]);
+    assert.deepEqual(events, ["viu_oferta", "viu_faq"]);
   } finally {
     Object.assign(globalThis, before);
   }

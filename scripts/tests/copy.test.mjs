@@ -10,11 +10,6 @@ const DIAS = `${CONFIG.offer.guaranteeDays} dias`;
 test("os textos de venda trazem o preco e a garantia da config", () => {
   assert.equal(CONFIG.valueStack.offer.price, 79.99);
   assert.equal(CONFIG.offer.guaranteeDays, 7);
-  // O fechamento não repete o preço: ele mora só na oferta.
-  assert.equal(
-    CONTENT.closing.conditions,
-    `Pagamento único · Acesso imediato · ${DIAS} de garantia`,
-  );
   assert.equal(CONTENT.offer.cta, "Quero o Lithium agora");
   assert.equal(CONTENT.offer.guarantee.title, `Risco zero: Garantia incondicional de ${DIAS}`);
   assert.deepEqual(CONTENT.dock, {
@@ -23,15 +18,10 @@ test("os textos de venda trazem o preco e a garantia da config", () => {
   });
 });
 
-test("cada secao tem o CTA proprio", () => {
+test("dobra e espelho tem CTAs proprios", () => {
   assert.deepEqual(
-    [CONTENT.fold.cta, CONTENT.mirror.cta, CONTENT.roadmap.cta, CONTENT.closing.cta],
-    [
-      "Comprar acesso vitalício",
-      "Quero meu protocolo de 12 semanas",
-      "Garantir meu acesso vitalício",
-      "Começar minhas 12 semanas agora",
-    ],
+    [CONTENT.fold.cta, CONTENT.mirror.cta],
+    ["Conhecer o Lithium", "Quero meu protocolo de 12 semanas"],
   );
 });
 

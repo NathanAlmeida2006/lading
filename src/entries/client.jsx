@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { App } from "../app/App.jsx";
-import { loadTrackers } from "../infra/instrumentation.js";
+import "./measurement.js";
 
 /**
  * O build injeta o HTML da página em `index.html` antes de publicar, então em
@@ -14,10 +14,6 @@ const tree = (
     <App />
   </StrictMode>
 );
-
-// Os scripts dos rastreadores começam a baixar antes da hidratação, a tarefa longa da página: a visita curta ainda chega a
-// contar. Eles só entram no <head>, fora da raiz que o React hidrata.
-loadTrackers();
 
 // `firstElementChild`, e não `hasChildNodes`: em dev a raiz só tem o comentário do marcador,
 // que conta como nó e fazia o React tentar hidratar uma raiz vazia.

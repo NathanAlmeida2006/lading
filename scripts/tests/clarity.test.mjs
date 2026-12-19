@@ -62,14 +62,14 @@ test("sem resposta ou com recusa: injeta um script so, com o padrao negado na fi
   }
 });
 
-test("aceite previo: o padrao negado sai primeiro e analytics_Storage passa a granted (ad_Storage fica denied)", () => {
+test("Saved consent grants analytics on the first signal and never grants advertising", () => {
   const { scripts, restaurar } = ambiente();
   try {
     const clarity = createClarity(() => true);
     clarity.loadClarity();
     clarity.loadClarity();
     assert.equal(scripts.length, 1);
-    assert.deepEqual(fila(), [NEGADO, ANALISE]);
+    assert.deepEqual(fila(), [ANALISE]);
   } finally {
     restaurar();
   }
@@ -136,5 +136,26 @@ test("clarity de outra origem nao e assumido nem sobrescrito", () => {
     assert.equal(window.clarity, alheio);
   } finally {
     restaurar();
+  }
+});
+
+test("Only stale analytics identifiers are expired before anonymous startup", () => {
+  for (const saved of [null, false]) {
+    const { restaurar: restore } = ambiente();
+    try {
+      window.location = { hostname: "landing.test" };
+      const writes = [];
+      Object.defineProperty(document, "cookie", {
+        get: () => "_clck=old; other=keep",
+        set: (value) => writes.push(value),
+      });
+      const tracker = createClarity(() => saved);
+      tracker.loadClarity();
+      assert.ok(writes.length > 0);
+      assert.ok(writes.every((value) => value.startsWith("_clck=; expires=Thu, 01 Jan 1970")));
+      assert.deepEqual(fila(), [NEGADO]);
+    } finally {
+      restore();
+    }
   }
 });

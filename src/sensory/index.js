@@ -94,7 +94,7 @@ function callChoreography(name, args, withSignal = false) {
   cancel.revert = cancel;
   scope?.cleanup.add(cancel);
   // Um clique no CTA também pode iniciar a carga. Ele segue seu href normal.
-  loadChoreographies()
+  loadChoreographies(name === "pulse")
     .then((choreographyModule) => {
       if (
         !isActive ||

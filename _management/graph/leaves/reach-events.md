@@ -1,23 +1,23 @@
 ---
 id: reach-events
 type: leaf
-verified: 2026-12-02
-updated: 2026-12-02
+verified: 2026-12-19
+updated: 2026-12-19
 ---
 
 # Section reach events
 
 ## Summary
 
-`REACH_BY_ID` derives present measurable sections and their canonical labels from the registry. `createReach` observes them only while at least Pixel or Clarity is eligible. Its viewport margin counts a section when it reaches the upper 60 percent of the window, excluding the top edge.
+The early entry calls `observeFold` as soon as the document is ready. It sends Clarity `viu_dobra` once the fold intersects a visible tab. After hydration, `App` starts the remaining observers. `REACH_BY_ID` derives present measurable sections and their canonical labels from the registry. The section observer uses a `-1px 0px -40% 0px` root margin in visible documents. Each provider checks its own eligibility before sending.
 
-The offer maps to Pixel `ViewContent` and Clarity `viu_preco`; other mapped sections use Pixel `SecaoAlcancada`. A section enters the Pixel deduplication set only after the local send function succeeds. Clarity's price-view flag is independent, allowing that event without an eligible Pixel.
+The offer section reach triggers Clarity `viu_oferta` and consent-gated Meta `ViewContent`. Other mapped sections use Pixel `SecaoAlcancada`. A section enters the Pixel deduplication set only after the local send function succeeds. A separate observer on `.pilha__oferta` sends Clarity `viu_preco` once, when at least 50 percent of its `[data-price]` amount is visible in a visible tab. Clarity funnel names are `viu_dobra`, `clicou_rolar`, `viu_<section>`, `viu_oferta`, `viu_espelho`, `viu_video`, `viu_app`, `viu_demo`, `viu_preco`, `iniciou_video`, `abriu_faq`, `clicou_demo`, and `clicou_checkout` (tag `posicao_cta`); these are external contracts.
 
 ## Invariants
 
-- Eligibility is provider-specific: Clarity can allow observation before cookie acceptance.
-- Consent changes recreate the observer against the current viewport; earlier unseen positions are not replayed as history.
-- Section deduplication and provider factories live outside React components and survive their remounts.
+- Eligibility is provider-specific and checked before each send; it does not gate observation.
+- Consent and document visibility changes refresh observation against the current viewport. Earlier positions are not replayed.
+- Clarity and Pixel maintain independent section sets across React remounts. The extra `espelho` observation only reports to Clarity. `iniciou_video` is limited to the first manual play per page. Each FAQ opening sets the one-based `pergunta` tag.
 - Local send success means an adapter call or queue acceptance, not confirmed delivery to a remote service.
 
 ## Sources
@@ -26,3 +26,8 @@ The offer maps to Pixel `ViewContent` and Clarity `viu_preco`; other mapped sect
 - `src/infra/instrumentation.js`
 - `src/content/sections.js`
 - `src/infra/contracts.js`
+- `src/entries/measurement.js`
+- `src/app/App.jsx`
+- `src/components/ui/Faq.jsx`
+- `src/sections/video/Video.jsx`
+- `scripts/tests/reach.test.mjs`

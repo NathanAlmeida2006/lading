@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import { useMotion } from "../../sensory/index.js";
-import { DotField } from "./DotField.jsx";
 
 /**
  * As dez pontas soltas: posição, tamanho e o keyframe de cada uma
@@ -65,14 +64,9 @@ export function FloatingTips({ layer = "z-3" }) {
 }
 
 /**
- * O fundo animado dos painéis de tela cheia: malha de pontos e as pontas soltas por cima.
- * @returns {JSX.Element} O campo de pontos e as pontas soltas, em camadas.
+ * As pontas soltas do fundo da dobra.
+ * @returns {JSX.Element} As pontas soltas da dobra.
  */
 export function CoverBackground() {
-  return (
-    <>
-      <DotField />
-      <FloatingTips />
-    </>
-  );
+  return <FloatingTips />;
 }

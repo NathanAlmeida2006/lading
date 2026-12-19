@@ -1,15 +1,11 @@
 import { useRef } from "react";
 import { pulse } from "../../sensory/index.js";
-import {
-  trackCheckoutStart,
-  buildCheckoutUrl,
-  useCampaignParams,
-} from "../../infra/instrumentation.js";
+import { buildCheckoutUrl, useCampaignParams } from "../../infra/instrumentation.js";
 import { CTA_SHORT_VERB } from "../../infra/config.js";
 
 /**
- * O botão primário. Um verbo só na página inteira (RF-L10), e ele leva sempre
- * ao mesmo destino: o checkout da Hotmart (RF-L01).
+ * O botão primário leva ao checkout da Hotmart por padrão (RF-L01).
+ * Um destino explícito permite também navegar para uma seção da página.
  *
  * É um `<a>`, não um `<button>` com handler, de propósito: sem JS o link
  * continua clicável e a página continua vendendo (RNF-L16).
@@ -25,7 +21,7 @@ import { CTA_SHORT_VERB } from "../../infra/config.js";
  * tique de template, e convenção do gênero. A cópia leva `aria-hidden`.
  */
 const BASE =
-  "button group/botao relative inline-flex max-w-full min-w-0 items-center justify-center gap-3 border rounded-xs " +
+  "button group/botao relative inline-flex max-w-full min-w-0 items-center justify-center gap-3 rounded-control border " +
   "cursor-pointer overflow-clip no-underline font-secondary text-label uppercase " +
   "focus-visible:outline-offset-(--space-1) " +
   "transition-[background,color] duration-(--motion-fast) ease-(--ease-default)";
@@ -52,17 +48,19 @@ const LABEL =
 
 /**
  * @param {object} props
- * @param {import("../../infra/contracts.js").CtaPosition} props.position - Posição do botão na página (dobra, espelho, doca...), enviada ao rastreador e a `data-posicao`.
+ * @param {import("../../infra/contracts.js").CtaPosition} [props.position] - Posição do botão de compra na página (dobra, espelho, doca...), enviada ao rastreador e a `data-posicao`; sem uso com `href`.
  * @param {boolean} [props.isCompact=false] - Versão compacta, para a doca.
  * @param {boolean} [props.isGhost=false] - Variante em contorno, usada no rodapé.
  * @param {boolean} [props.isFullWidth=false] - Ocupa a largura total do pai.
  * @param {boolean} [props.shouldHideDock=false] - Marca o botao como alvo da doca.
+ * @param {string} [props.href] - Destino de um botão que não é de compra: âncora da página ou endereço da demo.
  * @param {string} [props.label] - Texto do botao; sem ele, `CTA_SHORT_VERB`.
  * @returns {JSX.Element}
  */
 export function CtaButton({
   position,
   label = CTA_SHORT_VERB,
+  href,
   isCompact = false,
   isGhost = false,
   isFullWidth = false,
@@ -71,23 +69,22 @@ export function CtaButton({
   const buttonRef = useRef(null);
   const params = useCampaignParams();
   function handleClick() {
-    // Daqui para baixo nada cancela nem atrasa a navegação: animação e tracker são síncronos e isolados
-    // um do outro. Nenhum dos dois lança para quem chama: `callChoreography` e `evento` já isolam o erro.
     pulse(buttonRef.current);
-    // Intenção, não fato. `Purchase` nasce na Hotmart (RF-L29).
-    trackCheckoutStart(position);
   }
 
   return (
     <a
       ref={buttonRef}
       className={`${BASE} ${isGhost ? GHOST : SOLID} ${isCompact ? COMPACT : isFullWidth ? FULL : WIDE}`}
-      href={buildCheckoutUrl(params)}
+      href={href ?? buildCheckoutUrl(params)}
+      // Um destino fora da página (a demo) abre em outra aba: a landing continua aberta para a compra.
+      target={href?.startsWith("http") ? "_blank" : undefined}
+      rel="noopener"
       onClick={handleClick}
       onAuxClick={(event) => {
         if (event.button === 1) handleClick();
       }}
-      data-posicao={position}
+      data-posicao={href ? undefined : position}
       data-oculta-doca={shouldHideDock ? "" : undefined}
     >
       <span className="botao__rolo relative block min-w-0 overflow-clip">

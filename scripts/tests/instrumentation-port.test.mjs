@@ -1,5 +1,5 @@
-// Porta da LGPD (src/infra/instrumentation.js): exatamente os 11 nomes, cada um função; imports frescos não dividem consentimento;
-// os módulos de src/infra/ não voltam a importar a porta nem os três rastreadores se importam entre si.
+// Porta da LGPD (src/infra/instrumentation.js): exatamente os 13 nomes, cada um função; imports frescos não dividem consentimento;
+// os módulos de src/infra/ não voltam a importar a porta nem os rastreadores se importam entre si.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,6 +21,8 @@ const PORTA = [
   "trackVideoStart",
   "startMeasurement",
   "loadTrackers",
+  "observeFold",
+  "trackLink",
 ].sort();
 
 // Imports relativos de um arquivo: `from "./x"`, `import "./x"` e `import("./x")`.
@@ -37,7 +39,7 @@ function importsRelativos(arquivo) {
   return achados;
 }
 
-test("instrumentation.js exporta exatamente os 11 nomes da porta", async () => {
+test("Instrumentation exposes only the public measurement API", async () => {
   const modulo = await import("../../src/infra/instrumentation.js");
   assert.deepEqual(Object.keys(modulo).sort(), PORTA);
 });
@@ -63,7 +65,6 @@ test("modulos novos de src/infra/ nao importam a porta de volta, e pixel, alcanc
     "consent.js",
     "pixel.js",
     "clarity.js",
-    "posthog.js",
     "reach.js",
   ]) {
     assert.ok(
@@ -71,7 +72,7 @@ test("modulos novos de src/infra/ nao importam a porta de volta, e pixel, alcanc
       `${arquivo} importa instrumentation.js`,
     );
   }
-  const irmaos = ["consent.js", "pixel.js", "clarity.js", "posthog.js", "reach.js"];
+  const irmaos = ["consent.js", "pixel.js", "clarity.js", "reach.js"];
   for (const arquivo of irmaos) {
     const outros = irmaos.filter((a) => a !== arquivo);
     for (const alvo of importsRelativos(arquivo)) {

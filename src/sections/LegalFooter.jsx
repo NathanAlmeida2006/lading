@@ -1,11 +1,10 @@
-import { DotField } from "../components/visuals/DotField.jsx";
 import { CtaButton } from "../components/ui/CtaButton.jsx";
 import { Label } from "../components/ui/Label.jsx";
 import { Wordmark } from "../components/ui/Wordmark.jsx";
 import { CONTENT } from "../content/content.js";
 import { CONFIG, PUBLIC_CONTACT } from "../infra/config.js";
 import { SECTIONS_BY_ID } from "../content/sections.js";
-import { ENVELOPE, GRID_12 } from "../app/ui.js";
+import { ENVELOPE, GRID_12, SECTION_GAP, SECTION_PADDING } from "../app/ui.js";
 import { answerConsent } from "../infra/instrumentation.js";
 import { getDocumentUrl } from "../infra/validation.js";
 
@@ -53,9 +52,8 @@ export function LegalFooter() {
       data-oculta-doca=""
       className="rodape relative overflow-clip bg-void text-silver border-t border-line"
     >
-      <DotField variant="estelar" />
       <div
-        className={`${ENVELOPE} relative z-1 grid grid-cols-[1fr_1fr] gap-x-6 gap-y-12 pt-16 pb-12 lg:grid-cols-[repeat(12,1fr)] lg:gap-x-8 lg:pt-24 lg:pb-16`}
+        className={`${ENVELOPE} relative z-1 grid grid-cols-2 ${SECTION_GAP} ${GRID_12} ${SECTION_PADDING}`}
       >
         <address className="col-[1/-1] lg:col-[1/span_4] min-w-0 flex flex-col gap-4 not-italic">
           <dl className={PAIR}>
@@ -77,9 +75,12 @@ export function LegalFooter() {
           </dl>
         </address>
 
-        <nav className="min-w-0 lg:col-[6/span_2]" aria-label="Seções da página">
-          <Label margin="mb-3">seções</Label>
-          <ul className="flex flex-col gap-2" role="list">
+        <nav
+          className="flex min-w-0 flex-col gap-3 lg:col-[6/span_2]"
+          aria-label="Seções da página"
+        >
+          <Label margin="mb-0">seções</Label>
+          <ul className="flex flex-col gap-1" role="list">
             {SECTION_LINKS.map(([href, name]) => (
               <li key={href}>
                 <a className={LINK} href={href}>
@@ -90,9 +91,12 @@ export function LegalFooter() {
           </ul>
         </nav>
 
-        <nav className="min-w-0 lg:col-[8/span_2]" aria-label="Documentos legais">
-          <Label margin="mb-3">documentos</Label>
-          <ul className="flex flex-col gap-2" role="list">
+        <nav
+          className="flex min-w-0 flex-col gap-3 lg:col-[8/span_2]"
+          aria-label="Documentos legais"
+        >
+          <Label margin="mb-0">documentos</Label>
+          <ul className="flex flex-col gap-1" role="list">
             {LEGAL_DOCUMENTS.map(([name, href]) => (
               <li key={name}>
                 {href ? (
@@ -135,18 +139,16 @@ export function LegalFooter() {
         </div>
       </div>
 
-      <div
-        className={`${ENVELOPE} relative z-1 flex flex-wrap justify-between gap-x-6 gap-y-2 py-6 border-t border-line`}
-      >
-        <p className="font-tertiary text-mono-reg tabular-nums">
+      <div className="relative z-1 border-t border-line">
+        <p className={`${ENVELOPE} py-4 md:py-6 font-tertiary text-mono-reg tabular-nums`}>
           &copy; {__ANO__} Lithium. Todos os direitos reservados.
         </p>
       </div>
 
       {/* A faixa: acento inundando, tinta por cima. O wordmark e SVG em currentColor; a
           tagline e display, texto grande, 3,77:1. */}
-      <div className="relative z-1 overflow-clip py-16 lg:py-24 bg-accent text-void">
-        <div className={`${ENVELOPE} flex flex-col gap-8 ${GRID_12} lg:items-end`}>
+      <div className={`relative z-1 overflow-clip bg-accent text-void ${SECTION_PADDING}`}>
+        <div className={`${ENVELOPE} flex flex-col ${SECTION_GAP} ${GRID_12} lg:items-end`}>
           <Wordmark isReference className="block w-full text-void lg:col-[1/span_7]" />
           <p className="self-end max-w-[14ch] lg:max-w-none text-right text-void font-secondary text-display normal-case tracking-[-0.005em] leading-[1.02] lg:col-[9/-1]">
             {CONTENT.footer.tagline}

@@ -42,7 +42,7 @@ export function Faq({ items }) {
           >
             <button
               type="button"
-              className="flex w-full items-start justify-between gap-4 py-5 text-left cursor-pointer font-secondary text-h3 wrap-anywhere lg:items-center lg:gap-8 lg:py-7 lg:text-h2"
+              className="flex w-full items-start justify-between gap-4 py-4 md:py-6 text-left cursor-pointer font-secondary text-h3 wrap-anywhere lg:items-center lg:gap-8 lg:text-h2"
               aria-expanded={isOpen}
               onClick={() => {
                 if (!isOpen) trackFaqOpen(index + 1);
@@ -71,7 +71,7 @@ export function Faq({ items }) {
               inert={isHydrated && !isOpen}
             >
               <div className="min-h-0 overflow-clip">
-                <p className="max-w-[40ch] pb-5 pr-8 lg:max-w-[52ch] lg:pb-8 lg:pl-[72px] lg:pr-16 font-tertiary text-body text-justify wrap-anywhere">
+                <p className="max-w-[40ch] pb-4 pr-8 md:pb-6 lg:max-w-[52ch] lg:pl-[72px] lg:pr-16 font-tertiary text-body text-justify wrap-anywhere">
                   {answer}
                 </p>
               </div>

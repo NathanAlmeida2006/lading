@@ -68,6 +68,10 @@ test("CSP tem frame-ancestors exatamente 'none'", () => {
   assert.deepEqual(fontes("frame-ancestors"), ["'none'"]);
 });
 
+test("only the Lithium demo can be embedded", () => {
+  assert.deepEqual(fontes("frame-src"), ["https://demo.lithium.app.br"]);
+});
+
 test("script-src tem 'self'", () => {
   assert.ok(scriptSrc.includes("'self'"));
 });
@@ -113,8 +117,10 @@ test("bloco /documents/* tem Cache-Control: public, max-age=31536000, immutable"
   );
 });
 
-test("Clarity liberado em script-src, connect-src e img-src", () => {
-  assert.ok(scriptSrc.includes("https://*.clarity.ms"));
+test("Only the two Clarity script hosts are trusted while image and collection endpoints remain available", () => {
+  assert.ok(scriptSrc.includes("https://www.clarity.ms"));
+  assert.ok(scriptSrc.includes("https://scripts.clarity.ms"));
+  assert.ok(!scriptSrc.includes("https://*.clarity.ms"));
   for (const d of ["connect-src", "img-src"])
     assert.ok(fontes(d).includes("https://*.clarity.ms"), d);
 });

@@ -42,18 +42,17 @@ function Star({ fill, index, isSeen }) {
 }
 
 /**
- * A nota: o número grande (com o "/5" ao lado) e, embaixo, as estrelas. No celular as estrelas
- * têm exatamente a largura da linha do número (um retângulo só); do md em diante o número fica à esquerda e as estrelas à direita.
+ * A nota e as estrelas ao lado do título. No celular ficam empilhadas, com a nota acima das estrelas.
+ * Em telas mais largas, o número fica à esquerda das estrelas.
  * Cada estrela mostra a fração real (4,5 enche a quinta pela metade) e elas enchem em fila, da esquerda para a direita, uma vez, quando o
  * bloco entra na tela (sob movimento reduzido a mudança é instantânea; sem JavaScript já vem cheia). Tudo é ornamento para o leitor de
  * tela: a nota inteira vai no `aria-label`.
  * @param {object} props
- * @param {number} props.nota - A nota (ex.: 4.5).
- * @param {number} props.maximo - A nota máxima (ex.: 5).
- * @param {string} [props.className=""] - Classes do bloco (a margem de cima vem de quem o usa).
+ * @param {number} props.note - A nota (ex.: 4.5).
+ * @param {number} props.max - A nota máxima (ex.: 5).
  * @returns {JSX.Element}
  */
-export function Rating({ note, max, className = "" }) {
+export function Rating({ note, max }) {
   const root = useRef(null);
   const [isSeen, setIsSeen] = useState(false);
   const text = note.toLocaleString("pt-BR");
@@ -78,24 +77,21 @@ export function Rating({ note, max, className = "" }) {
       ref={root}
       role="img"
       aria-label={`Nota ${text} de ${max} estrelas`}
-      className={`grid grid-cols-[max-content] gap-6 border-t border-line-strong pt-6 [--n:clamp(77px,24vw,109px)] md:flex md:items-center md:justify-between md:gap-16 ${className}`.trim()}
+      className="grid shrink-0 justify-items-end gap-1 [--n:clamp(32px,10vw,56px)] md:flex md:items-center md:gap-4"
     >
       {/* O número e, ao lado, "/5" no topo: a coluna tem a altura dos algarismos (0,795 do corpo), e centrada neles. */}
-      <div className="flex items-center gap-3" aria-hidden="true">
+      <div className="flex items-center gap-1 md:gap-2" aria-hidden="true">
         <span className="font-secondary font-extrabold text-bone leading-none text-[length:var(--n)]">
           {text}
         </span>
         <div className="flex h-[calc(var(--n)*0.795)] flex-col items-start">
-          <span className="-mt-[0.1em] font-secondary font-bold text-silver leading-none text-[length:calc(var(--n)*0.3)]">
+          <span className="-mt-[0.1em] font-secondary font-bold text-silver leading-none text-[length:calc(var(--n)*0.4)]">
             /{max}
           </span>
         </div>
       </div>
 
-      <div
-        className="grid grid-cols-5 gap-1.5 md:w-[clamp(240px,29vw,368px)] md:shrink-0"
-        aria-hidden="true"
-      >
+      <div className="grid w-20 grid-cols-5 gap-1 md:w-28 lg:w-32" aria-hidden="true">
         {Array.from({ length: max }, (_, i) => (
           <Star key={i} index={i} isSeen={isSeen} fill={Math.min(Math.max(note - i, 0), 1)} />
         ))}

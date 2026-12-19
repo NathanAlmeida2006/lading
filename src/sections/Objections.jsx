@@ -1,13 +1,12 @@
 import { useRef } from "react";
-import { DotField } from "../components/visuals/DotField.jsx";
 import { Faq } from "../components/ui/Faq.jsx";
 import { CONTENT } from "../content/content.js";
 import { revealLineMask, revealInCascade, useMotion } from "../sensory/index.js";
 import { isMotionReduced } from "../sensory/tokens.js";
-import { BLOCK, ENVELOPE, GRID_12, MASK } from "../app/ui.js";
+import { BLOCK, ENVELOPE, GRID_12, MASK, SECTION_GAP } from "../app/ui.js";
 
 /**
- * As perguntas frequentes, em acordeão, sobre o campo estelar (pontos que cintilam e somem).
+ * As perguntas frequentes, em acordeão.
  * @param {object} props - Sem props.
  * @returns {JSX.Element} A seção de perguntas frequentes.
  */
@@ -23,10 +22,9 @@ export function Objections() {
   }, []);
 
   return (
-    <section id="objecoes" className={`${BLOCK} pt-8 pb-16 md:py-24`} ref={root}>
-      <DotField variant="estelar" />
-      <div className={`${ENVELOPE} relative z-1 ${GRID_12}`}>
-        <div className="min-w-0 lg:col-[1/span_5] lg:sticky lg:top-24 lg:self-start">
+    <section id="objecoes" className={BLOCK} ref={root}>
+      <div className={`${ENVELOPE} relative z-1 grid ${SECTION_GAP} ${GRID_12}`}>
+        <div className="min-w-0 lg:col-[1/span_5] lg:sticky lg:top-12 lg:self-start">
           <h2
             className={`titulo text-bone font-secondary text-h1 uppercase lg:text-display ${MASK}`}
             data-revelar
@@ -34,7 +32,7 @@ export function Objections() {
             {CONTENT.objectionsTitle}
           </h2>
         </div>
-        <div className="mt-6 min-w-0 lg:mt-0 lg:col-[6/span_7] lg:pt-4">
+        <div className="min-w-0 lg:col-[6/span_7]">
           <Faq items={CONTENT.objections} />
         </div>
       </div>

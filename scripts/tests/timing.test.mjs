@@ -1,19 +1,17 @@
-// Relógio do vídeo (src/sections/video/timing.js): linha do tempo em batidas, estágios e a música que cobre o roteiro.
+// Relógio do vídeo (src/sections/video/timing.js): linha do tempo em batidas, estágios e duração da rodada.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BEAT_MS,
-  DROP_MS,
+  INTRO_MS,
   HOOK_BEAT,
   getBeatTime,
   STAGES,
   TIMELINE,
   DO_IT_BEAT,
-  MUSIC_END,
+  LOOP_MS,
 } from "../../src/sections/video/timing.js";
 
-// 36050 ms: duração de public/audio/apex-video.mp3 (36,05 s, conforme o cabeçalho de tempo.js). A música precisa cobrir o roteiro dentro desse tempo.
-const DURACAO_DO_ARQUIVO_MS = 36050;
 const estagios = TIMELINE.map(([, estagio]) => estagio);
 
 test("TIMELINE tem batidas estritamente crescentes", () => {
@@ -39,22 +37,18 @@ test("todo estagio da TIMELINE e um indice valido de STAGES, e todo estagio nome
   }
 });
 
-test("getBeatTime(0) e o DROP_MS, e getBeatTime(n) = DROP_MS + n * BEAT_MS", () => {
-  assert.equal(getBeatTime(0), DROP_MS);
-  assert.equal(getBeatTime(7), DROP_MS + 7 * BEAT_MS);
+test("getBeatTime(0) e o INTRO_MS, e getBeatTime(n) = INTRO_MS + n * BEAT_MS", () => {
+  assert.equal(getBeatTime(0), INTRO_MS);
+  assert.equal(getBeatTime(7), INTRO_MS + 7 * BEAT_MS);
 });
 
-test("a musica cobre getBeatTime(DO_IT_BEAT) + MUSIC_END.duration, dentro de 36050 ms", () => {
-  assert.ok(getBeatTime(DO_IT_BEAT) + MUSIC_END.duration <= DURACAO_DO_ARQUIVO_MS);
-});
-
-test("MUSIC_END para na batida do ultimo take, que e o ultimo item de TIMELINE", () => {
-  assert.equal(MUSIC_END.beat, DO_IT_BEAT);
-  assert.deepEqual(TIMELINE.at(-1), [DO_IT_BEAT, STAGES.doIt]);
-});
-
-test("o gancho abre no clique (0 ms) e e o primeiro estagio, antes do drop", () => {
+test("o gancho abre em zero e e o primeiro estagio, antes do L 3D", () => {
   assert.deepEqual(TIMELINE[0], [HOOK_BEAT, STAGES.hook]);
   assert.ok(Math.abs(getBeatTime(HOOK_BEAT)) < 1e-6);
-  assert.ok(getBeatTime(TIMELINE[1][0]) === DROP_MS && TIMELINE[1][1] === STAGES.l3d);
+  assert.ok(getBeatTime(TIMELINE[1][0]) === INTRO_MS && TIMELINE[1][1] === STAGES.l3d);
+});
+
+test("the loop restarts after the final stage has been shown", () => {
+  assert.deepEqual(TIMELINE.at(-1), [DO_IT_BEAT, STAGES.doIt]);
+  assert.ok(LOOP_MS > getBeatTime(DO_IT_BEAT));
 });

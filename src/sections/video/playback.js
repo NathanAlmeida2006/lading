@@ -1,26 +1,35 @@
-import { subscribeToPause } from "../../sensory/pause.js";
+import { isPaused, subscribeToPause } from "../../sensory/pause.js";
+import { isMotionReduced, subscribeToMotionPreference } from "../../sensory/tokens.js";
 
 /**
- * Enquanto o vídeo toca, ele para sozinho quando o player sai inteiro da tela ou quando o visitante liga a pausa das
- * animações (WCAG 2.2.2). Parar leva junto a música, a linha do tempo e os laços 3D, e o vídeo nunca toca congelado: sob a
- * pausa, as animações de CSS deixavam os takes em branco com a música tocando.
- * @param {Element} player - A caixa do player.
- * @param {() => void} onStop - Para o vídeo.
+ * Observa se a prévia pode se mover: o palco precisa estar visível e a aba ativa,
+ * e as preferências de movimento do sistema e da página continuam valendo.
+ * @param {Element} preview - A caixa da prévia.
+ * @param {(shouldPlay: boolean) => void} onChange - Chamado quando a reprodução muda.
  * @returns {() => void} Desliga a vigia.
  */
-export function watchPlayback(player, onStop) {
-  const observer = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry.isIntersecting) onStop();
-    },
-    { threshold: 0 },
-  );
-  observer.observe(player);
-  const cancelPause = subscribeToPause((isPausedNow) => {
-    if (isPausedNow) onStop();
+export function watchPlayback(preview, onChange) {
+  if (typeof IntersectionObserver === "undefined") return () => {};
+  let isVisible = false;
+  let isPlaying = false;
+  const update = () => {
+    const shouldPlay = isVisible && !document.hidden && !isPaused() && !isMotionReduced();
+    if (isPlaying === shouldPlay) return;
+    isPlaying = shouldPlay;
+    onChange(shouldPlay);
+  };
+  const observer = new IntersectionObserver(([entry]) => {
+    isVisible = entry.isIntersecting;
+    update();
   });
+  observer.observe(preview);
+  document.addEventListener("visibilitychange", update);
+  const cancelPause = subscribeToPause(update);
+  const cancelPreference = subscribeToMotionPreference(update);
   return () => {
     observer.disconnect();
+    document.removeEventListener("visibilitychange", update);
     cancelPause();
+    cancelPreference();
   };
 }

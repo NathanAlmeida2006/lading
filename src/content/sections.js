@@ -12,17 +12,16 @@ import { getPublishableTestimonials } from "../infra/validation.js";
  */
 
 /**
- * Ordem do DOM (o prerender confere). Espelho é continuação da etapa 2. A prova (5) fica antes do mapa (4) e a oferta (7)
- * depois das objeções (9) por decisão de layout: a etapa é o rótulo do evento de alcance e não foi renumerada. Vídeo e app
- * continuam a dobra (etapa 1) e o espectro continua o espelho (etapa 2): suplementares do alcance e fora do índice, o menu e o contador não mudam.
+ * Ordem do DOM (o prerender confere). As etapas mantêm a numeração dos eventos de alcance.
+ * App, convite da demo e vídeo continuam a dobra (etapa 1) e ficam fora do índice.
  * @type {Section[]}
  */
 export const SECTIONS = [
   { id: "inicio", canonicalStage: 1, label: "Dobra", isPresent: true },
-  { id: "video", canonicalStage: 1, label: "Vídeo", isPresent: true, outOfIndex: true },
   { id: "app", canonicalStage: 1, label: "O app por dentro", isPresent: true, outOfIndex: true },
+  { id: "demo", canonicalStage: 1, label: "Convite da demo", isPresent: true, outOfIndex: true },
+  { id: "video", canonicalStage: 1, label: "Vídeo", isPresent: true, outOfIndex: true },
   { id: "espelho", canonicalStage: 2, label: "Espelho", isPresent: true },
-  { id: "espectro", canonicalStage: 2, label: "Espectro", isPresent: true, outOfIndex: true },
   {
     id: "social-vibe",
     canonicalStage: 3,
@@ -30,7 +29,6 @@ export const SECTIONS = [
     isPresent: true,
     outOfIndex: true,
   },
-  { id: "o-que-e", canonicalStage: 3, label: "O que é", isPresent: true },
   {
     id: "prova-social",
     canonicalStage: 5,
@@ -41,22 +39,14 @@ export const SECTIONS = [
       "Nenhum print de cliente com origem, autorização e aprovação registradas (CONFIG.testimonials).",
   },
   {
-    id: "mapa",
-    canonicalStage: 4,
-    label: "Mapa do caminho",
-    isPresent: CONFIG.sections.mapa.active,
-    absenceReason: CONFIG.sections.mapa.absenceReason,
-  },
-  {
     id: "amostra",
     canonicalStage: 6,
     label: "Amostra",
     isPresent: CONFIG.sections.amostra.active,
     absenceReason: CONFIG.sections.amostra.absenceReason,
   },
-  { id: "objecoes", canonicalStage: 9, label: "Objeções", isPresent: true },
   { id: "oferta", canonicalStage: 7, label: "Oferta", isPresent: true },
-  { id: "fechamento", canonicalStage: 10, label: "Fechamento", isPresent: true },
+  { id: "objecoes", canonicalStage: 9, label: "Objeções", isPresent: true },
   {
     id: "rodape-legal",
     canonicalStage: 11,
@@ -77,20 +67,18 @@ export const INDEX_SECTION_IDS = SECTIONS.filter(
 const IS_CANONICAL_BY_ID = {
   video: false,
   app: false,
-  espectro: false,
+  demo: false,
   "social-vibe": false,
-  mapa: true,
   amostra: true,
   objecoes: true,
   oferta: undefined,
   "prova-social": false,
-  fechamento: false,
 };
 
 /**
  * Alcance mensurado (contrato da tarefa 10): id estável → { etapa, canonico }. `canonico` marca as
- * seções do RF-L31 (mapa/4, amostra/6, objecoes/9); vídeo, app, espectro, social-vibe, prova-social e fechamento são suplementares e a oferta
- * vira ViewContent. Seção ausente não entra no mapa: não gera evento nem desloca a numeração.
+ * seções do RF-L31 (amostra/6 e objecoes/9); vídeo, app, demo, social-vibe e prova-social são
+ * suplementares, e a oferta vira ViewContent. Seção ausente não entra no mapa: não gera evento nem desloca a numeração.
  * @type {import("../infra/contracts.js").ReachById}
  */
 export const REACH_BY_ID = Object.fromEntries(

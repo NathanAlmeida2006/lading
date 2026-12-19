@@ -68,14 +68,13 @@ import { isRealEmail } from "./validation.js";
  * @typedef Config Dados comerciais da instância. `null` indica informação ainda não confirmada.
  * @property {ValueStackBlock} valueStack - A seção de pilha de valor.
  * @property {string} campaign - Identificador da campanha, enviado em todo evento do pixel.
- * @property {{mapa: {active: boolean, absenceReason: string|null}, amostra: SampleSection}} sections - Seções opcionais (RF-L08).
+ * @property {{amostra: SampleSection}} sections - Seções opcionais (RF-L08).
  * @property {{available: boolean, currency: string, pix: {active: boolean, value: number|string|null, confirmed: boolean}, installmentPlan: string|null, guaranteeDays: number|null, guaranteeConditions: string|null, guaranteeChannel: string|null, bonus: Bonus[], anchoring: PriceAnchor|null}} offer - Condições da oferta.
  * @property {{format: string, channel: string|null, accessMode: string|null, deadline: string|null}} delivery - Como o produto chega ao comprador (RF-L25).
  * @property {{contact: string}} supplier - Contato: aparece no rodapé e nos documentos legais.
  * @property {{url: string, confirmedUrl: boolean, trackingParam: string|null, confirmedParam: boolean}} checkout - Destino único de todos os CTAs.
  * @property {{id: string|null}} pixel - Pixel da Meta; `null` até o id existir.
  * @property {{id: string|null}} clarity - Microsoft Clarity; `null` até o id existir.
- * @property {{key: string|null, host: string|null}} posthog - PostHog: chave pública do projeto e host de ingestão; `null` fora do build de produção ou sem a variável.
  * @property {{privacyPolicy: string, termsOfUse: string}} legal - Documentos legais.
  * @property {Testimonial[]} testimonials - Depoimentos da prova social.
  * @property {Rating|null} assessment - Nota dos compradores; `null` sem nota.
@@ -83,20 +82,25 @@ import { isRealEmail } from "./validation.js";
 
 /**
  * Variável de rastreador do ambiente do Vite. Só vale no build de produção, ou no `npm run dev` com `VITE_ENABLE_PIXEL_DEV=1`
- * de propósito: o dev não suja as contas. É a mesma trava para Pixel, Clarity e PostHog. Fora disso, ou vazia, `null`.
+ * de propósito: o dev não suja as contas. É a mesma trava para Pixel e Clarity. Fora disso, ou vazia, `null`.
  * @param {Record<string, unknown>|undefined} env - O `import.meta.env` (ausente em Node puro).
  * @param {string} name - Nome da variável.
  * @returns {string|null} O valor sem espaços nas pontas, ou `null`.
  */
 export function readTrackerEnv(env, name) {
   const value = env?.[name];
-  return (env?.PROD || env?.VITE_ENABLE_PIXEL_DEV) && typeof value === "string" && value.trim()
-    ? value.trim()
-    : null;
+  const flag = env?.VITE_ENABLE_PIXEL_DEV;
+  const isEnabled = env?.PROD === true || flag === true || flag === "1" || flag === "true";
+  return isEnabled && typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-// Um acesso só ao ambiente do Vite: o build troca `import.meta.env` pelo objeto inteiro, e cada acesso seria uma cópia no bundle.
-const ENV = import.meta.env;
+// Só as variáveis públicas usadas na página podem entrar no pacote.
+const ENV = {
+  PROD: import.meta.env?.PROD,
+  VITE_ENABLE_PIXEL_DEV: import.meta.env?.VITE_ENABLE_PIXEL_DEV,
+  VITE_META_PIXEL_ID: import.meta.env?.VITE_META_PIXEL_ID,
+  VITE_CLARITY_ID: import.meta.env?.VITE_CLARITY_ID,
+};
 
 // O prazo da garantia aparece no texto do preço e em `offer.guaranteeDays`: um número só.
 const GARANTIA_DIAS = 7;
@@ -138,9 +142,8 @@ export const CONFIG = {
 
   campaign: "cmp-2026-10-teto-natural",
 
-  // RF-L08: o mapa existe; a amostra espera um trecho real do miolo.
+  // RF-L08: a amostra espera um trecho real do miolo.
   sections: {
-    mapa: { active: true, absenceReason: null },
     amostra: {
       active: false,
       absenceReason:
@@ -173,7 +176,7 @@ export const CONFIG = {
 
   // Contato do fornecedor: rodapé e documentos legais (privacy.html, terms.html, pelo vite) leem daqui.
   supplier: {
-    contact: "suportelithiumbr@gmail.com", // e-mail de suporte: aparece no fechamento, no rodapé e nos documentos legais
+    contact: "suportelithiumbr@gmail.com", // e-mail de suporte: aparece no rodapé e nos documentos legais
   },
 
   checkout: {
@@ -183,15 +186,10 @@ export const CONFIG = {
     confirmedParam: true,
   },
 
-  // Só IDs públicos (nunca token da API de Conversões nem chave pessoal do PostHog). Fora do build de produção ficam `null`
+  // Só IDs públicos (nunca token da API de Conversões). Fora do build de produção ficam `null`
   // (`readTrackerEnv`), para o `npm run dev` não sujar as contas; `VITE_ENABLE_PIXEL_DEV=1` liga de propósito.
   pixel: { id: readTrackerEnv(ENV, "VITE_META_PIXEL_ID") },
   clarity: { id: readTrackerEnv(ENV, "VITE_CLARITY_ID") },
-  // PostHog: chave pública do projeto e host de ingestão.
-  posthog: {
-    key: readTrackerEnv(ENV, "VITE_POSTHOG_KEY"),
-    host: readTrackerEnv(ENV, "VITE_POSTHOG_HOST"),
-  },
 
   legal: {
     // Arquivos estáticos em public/ (ou URL HTTPS real). O build valida que existem.
@@ -230,10 +228,16 @@ export const CONFIG = {
   },
 };
 
-// E-mail público único: o fechamento e o rodapé leem daqui. Nulo quando o e-mail não é válido.
+// E-mail público único: o rodapé lê daqui. Nulo quando o e-mail não é válido.
 export const PUBLIC_CONTACT = isRealEmail(CONFIG.supplier.contact)
   ? CONFIG.supplier.contact.trim()
   : null;
+
+// A demo publicada só aceita o quadro nos endereços oficiais da landing. No `npm run dev`, ela vem do servidor local dela
+// (`npm run dev -- --port 5174` em app-demo).
+export const DEMO_ORIGIN = import.meta.env?.DEV
+  ? "http://localhost:5174"
+  : "https://demo.lithium.app.br";
 
 // O rótulo padrão do CTA: vale para o botão que não traz rótulo próprio (o do vídeo e o do rodapé). Os demais
 // levam o texto da sua seção, em src/content/content.js.

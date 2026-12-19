@@ -1,10 +1,17 @@
 import { useRef } from "react";
 import { CONTENT } from "../content/content.js";
-import { DotField } from "../components/visuals/DotField.jsx";
 import { CtaButton } from "../components/ui/CtaButton.jsx";
 import { CardImage } from "../components/ui/CardImage.jsx";
 import { revealLineMask, reveal, useMotion } from "../sensory/index.js";
-import { BLOCK, padTwoDigits, ENVELOPE, GRID_12, MASK } from "../app/ui.js";
+import {
+  BLOCK,
+  padTwoDigits,
+  ENVELOPE,
+  GRID_12,
+  HEADING_GAP,
+  MASK,
+  SECTION_GAP,
+} from "../app/ui.js";
 
 // Situação e comportamento do protocolo; não são relatos nem antes/depois corporal.
 const CARDS = CONTENT.mirror.cards;
@@ -28,10 +35,9 @@ export function Mirror() {
   }, []);
 
   return (
-    <section id="espelho" className={`${BLOCK} isolate py-16 md:py-24`} ref={root}>
-      <DotField variant="estelar" />
-      <div className={`${ENVELOPE} relative z-1 ${GRID_12} lg:items-start`}>
-        <header className="mb-8 lg:mb-0 lg:col-[1/span_5] lg:sticky lg:top-12">
+    <section id="espelho" className={`${BLOCK} isolate`} ref={root}>
+      <div className={`${ENVELOPE} relative z-1 grid ${SECTION_GAP} ${GRID_12} lg:items-start`}>
+        <header className={`flex flex-col ${HEADING_GAP} lg:col-[1/span_5] lg:sticky lg:top-12`}>
           <h2
             className={`titulo text-bone font-secondary text-h1 uppercase lg:text-display [--text-h1:51.2px] lg:[--text-display:clamp(48px,6.2vw,89.6px)] ${MASK}`}
             data-revelar
@@ -39,18 +45,18 @@ export function Mirror() {
             {CONTENT.mirror.title}
           </h2>
           <p
-            className="espelho__sub max-w-prose mt-4 text-silver font-tertiary text-body lg:text-body-lg"
+            className="espelho__sub max-w-prose text-silver font-tertiary text-body lg:text-body-lg"
             data-revelar
           >
             {CONTENT.mirror.sub}
           </p>
         </header>
 
-        <div className="lg:col-[6/-1]">
-          <ol className="flex flex-col gap-4 lg:gap-6" role="list">
+        <div className={`flex min-w-0 flex-col items-start ${SECTION_GAP} lg:col-[6/-1]`}>
+          <ol className="flex w-full flex-col gap-4 md:gap-6" role="list">
             {CARDS.map((card, index) => (
               <li
-                className="carta isolate flex flex-col gap-4 p-3 md:p-4 bg-surface-1 even:bg-void border border-line-strong"
+                className="carta isolate flex flex-col gap-4 p-3 md:p-4 rounded-card border border-line bg-surface-1"
                 key={card.title}
               >
                 <div className="relative">
@@ -58,15 +64,15 @@ export function Mirror() {
                     src={card.src}
                     sizes={SIZES}
                     isDimmed={!card.src}
-                    className={`aspect-16/10${card.src ? " brightness-60" : ""} ${card.position ?? ""}`}
+                    className={`aspect-16/10 rounded-detail${card.src ? " brightness-60" : ""} ${card.position ?? ""}`}
                   />
                   <span
-                    className="absolute left-3 top-3 px-3 py-1 bg-void border border-line-strong text-bone font-tertiary text-mono-reg tabular-nums"
+                    className="absolute left-3 top-3 px-3 py-1 rounded-full bg-void border border-line-strong text-bone font-tertiary text-mono-reg tabular-nums"
                     aria-hidden="true"
                   >
                     {padTwoDigits(index + 1)}
                   </span>
-                  <span className="absolute right-3 top-3 px-3 py-1 bg-accent text-bone font-secondary text-overline uppercase">
+                  <span className="absolute right-3 top-3 px-3 py-1 rounded-full bg-accent text-bone font-secondary text-overline uppercase">
                     {card.backing}
                   </span>
                 </div>
@@ -75,16 +81,14 @@ export function Mirror() {
                   <h3 className="text-bone font-secondary text-h3-large [--text-h3-large:min(24px,calc((100vw-74px)/14.4))] whitespace-nowrap uppercase tracking-normal lg:whitespace-normal lg:text-h2-large">
                     {card.title}
                   </h3>
-                  <p className="max-w-prose text-justify hyphens-auto text-silver font-tertiary text-body lg:text-body-lg">
+                  <p className="max-w-prose text-pretty text-silver font-tertiary text-body lg:text-body-lg">
                     {card.after}
                   </p>
                 </div>
               </li>
             ))}
           </ol>
-          <div className="mt-16 md:mt-24">
-            <CtaButton position="espelho" label={CONTENT.mirror.cta} />
-          </div>
+          <CtaButton position="espelho" label={CONTENT.mirror.cta} />
         </div>
       </div>
     </section>

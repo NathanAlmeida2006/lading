@@ -1,27 +1,14 @@
-/**
- * Instrumentação: parâmetros, consentimento, os três rastreadores (Pixel, Clarity e PostHog) e alcance das seções.
- *
- * Regra que organiza o arquivo inteiro (RF-L29): a landing reporta INTENÇÃO,
- * a Hotmart reporta o FATO. `Purchase` não nasce aqui. Pixel que dispara compra
- * no clique conta venda que pode não ter acontecido, e o ledger passa a
- * registrar receita que o extrato desmente.
- *
- * O estado de mensuração mora nas fábricas, instanciadas uma vez aqui, e não em
- * componente: sobrevive ao StrictMode e a remontagem, e a página tem um dono só
- * para "já enviei isto?".
- *
- * Um orquestrador só liga o consentimento aos três rastreadores (`syncTrackers`): cada resposta do aviso, e a largada da
- * medição, carrega, libera ou revoga Pixel, Clarity e PostHog, na mesma ordem. O alcance (reach.js) só observa as seções.
- */
-import { createCampaignParams } from "./params.js";
-import { CONFIG } from "./config.js";
+// A landing registra intenção de compra. Só a Hotmart confirma a venda.
+// Os adaptadores sobrevivem a remontagens e compartilham o estado com a entrada antecipada.
+import { buildCheckoutUrl, createCampaignParams } from "./params.js";
+import { CTA_POSITIONS } from "./contracts.js";
+import { CONFIG, DEMO_ORIGIN } from "./config.js";
 import { createConsent } from "./consent.js";
 import { createPixel } from "./pixel.js";
 import { createClarity } from "./clarity.js";
-import { createPostHog } from "./posthog.js";
 import { createReach } from "./reach.js";
 
-export { buildCheckoutUrl } from "./params.js";
+export { buildCheckoutUrl };
 
 // Primeiro de tudo: lê os parâmetros da visita uma vez e limpa a URL (params.js), antes de qualquer rastreador carregar.
 const campaignParams = createCampaignParams();
@@ -29,38 +16,42 @@ const consent = createConsent();
 const pixel = createPixel(consent.readConsent);
 // `criativo` = utm_content do anuncio: filtra as gravações por criativo no painel do Clarity. A captura só guarda valor já
 // validado (mesma regra do checkout), então a URL nunca escreve texto livre na tag.
-// `vis` = a visibilidade da aba quando os rastreadores largam: o PostHog só conta o `$pageview` com a aba visível, e a tag
-// separa no Clarity as cargas que começaram escondidas.
+// A visibilidade inicial distingue visitas que começam em uma aba oculta.
 const clarity = createClarity(consent.readConsent, () => ({
   criativo: campaignParams.readCampaignParams().utm_content,
   vis: document.visibilityState,
 }));
-// `ph=1` no Clarity quando o SDK real do PostHog termina o `init`: sessão do Clarity sem a tag é visita que o PostHog não viu.
-const posthog = createPostHog(consent.readConsent, () => clarity.setTag("ph", "1"));
 const reach = createReach({
   subscribeToConsent: consent.subscribeToConsent,
   pixel,
   clarity,
-  posthog,
 });
 
-/**
- * O orquestrador do consentimento: os três rastreadores, na mesma ordem, a cada resposta do aviso.
- * @returns {void}
- */
-function syncTrackers() {
-  pixel.loadPixel();
-  clarity.loadClarity();
-  posthog.loadPostHog();
+/** Mede a primeira dobra assim que o HTML está disponível, sem esperar o React. */
+export function observeFold() {
+  const fold = document.getElementById("inicio");
+  if (!fold || !clarity.isEligible()) return;
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting || document.hidden) return;
+      clarity.sendEvent("viu_dobra");
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", observe);
+    },
+    { rootMargin: "-1px" },
+  );
+  function observe() {
+    observer.disconnect();
+    if (!document.hidden && fold) observer.observe(fold);
+  }
+  document.addEventListener("visibilitychange", observe);
+  observe();
 }
 
-/**
- * Carrega os rastreadores já, antes da hidratação (client.jsx), e não no efeito do App: o SDK do PostHog pesa mais que o
- * pacote da página e, baixado só depois de hidratar, chegava tarde para as visitas curtas. Idempotente: `startMeasurement`
- * chama de novo e é quem assina o consentimento.
- * @returns {void}
- */
-export const loadTrackers = syncTrackers;
+export function loadTrackers() {
+  clarity.loadClarity();
+  pixel.loadPixel();
+}
 
 /**
  * Hook: os parâmetros da visita (ver `createCampaignParams`).
@@ -95,51 +86,63 @@ export const useConsent = consent.useConsent;
 export const answerConsent = consent.answerConsent;
 
 /**
- * Registra a intenção de checkout no clique de um CTA, nos três rastreadores. Com checkout não confirmado (o link ainda é a
- * âncora do preview) não há intenção a registrar em nenhum deles: a guarda mora aqui, uma vez só.
- * @param {import("./contracts.js").CtaPosition} ctaPosition - Posição do CTA clicado.
- * @returns {void}
+ * @param {import("./contracts.js").CtaPosition} ctaPosition - Posição do botão.
  */
 export function trackCheckoutStart(ctaPosition) {
   if (CONFIG.checkout.confirmedUrl !== true) return;
-  // Fora do lote de 3 s e por beacon: o clique leva à Hotmart na mesma aba, e o beacon sobrevive à saída da página.
-  // ponytail: clique antes de o SDK chegar fica na fila do stub e some com a página; se a tag `ph` mostrar perda relevante,
-  // enviar direto por `navigator.sendBeacon` ao endpoint de captura do PostHog.
-  posthog.capture(
-    "checkout_started",
-    { cta_position: ctaPosition },
-    { send_instantly: true, transport: "sendBeacon" },
-  );
-  posthog.captureLog({
-    body: "checkout intent recorded",
-    level: "info",
-    attributes: { cta_position: ctaPosition },
-  });
-  pixel.trackCheckoutStart(ctaPosition);
+  clarity.setTag("posicao_cta", ctaPosition);
   clarity.sendEvent("clicou_checkout");
+  pixel.trackCheckoutStart(ctaPosition);
 }
 
-let isVideoStartTracked = false; // `video_started` sai uma vez por carga, mesmo com o Parar e um play novo
+function isTrackerPending() {
+  const trackers = /** @type {Window & {clarity?: {v?: string}, fbq?: {callMethod?: unknown}}} */ (
+    window
+  );
+  return (
+    (clarity.isEligible() && !trackers.clarity?.v) ||
+    (pixel.isEligible() && !trackers.fbq?.callMethod)
+  );
+}
 
-/** Registra o início da experiência de vídeo da página, uma vez por carga (o primeiro play). */
-export function trackVideoStart() {
-  if (isVideoStartTracked) return;
-  isVideoStartTracked = true;
-  posthog.capture("video_started");
-  posthog.captureLog({ body: "landing video started", level: "info" });
+/** @param {HTMLAnchorElement} link - Link de compra identificado pelo atributo de posição. */
+function handleCheckout(link) {
+  const position = CTA_POSITIONS.find((value) => value === link.dataset.posicao);
+  if (!position || CONFIG.checkout.confirmedUrl !== true) return;
+  link.href = buildCheckoutUrl(campaignParams.readCampaignParams());
+  trackCheckoutStart(position);
+  // Enquanto a fila vive só nesta página, o navegador abre a Hotmart em outra aba sem esperar pelo SDK.
+  if (isTrackerPending()) {
+    link.target = "_blank";
+    setTimeout(() => link.removeAttribute("target"), 0);
+  }
 }
 
 /**
- * Registra a abertura de uma resposta de dúvida antes da compra.
- * @param {number} faqPosition - Posição da pergunta na lista, começando em 1.
+ * A captura funciona também nos links pré-renderizados, antes do React.
+ * @param {MouseEvent} event - Clique normal, teclado ou botão central.
  */
+export function trackLink(event) {
+  if (event.defaultPrevented || event.button !== (event.type === "auxclick" ? 1 : 0)) return;
+  const link = event.target instanceof Element ? event.target.closest("a") : null;
+  if (!link) return;
+  if (link.matches("#inicio .painel__rodape a")) clarity.sendEvent("clicou_rolar");
+  if (link.origin === DEMO_ORIGIN) clarity.sendEvent("clicou_demo");
+  if (link.hasAttribute("data-posicao")) handleCheckout(link);
+}
+
+let isVideoStartTracked = false;
+
+export function trackVideoStart() {
+  if (isVideoStartTracked) return;
+  isVideoStartTracked = true;
+  clarity.sendEvent("iniciou_video");
+}
+
+/** @param {number} faqPosition - Posição da pergunta, começando em 1. */
 export function trackFaqOpen(faqPosition) {
-  posthog.capture("faq_opened", { faq_position: faqPosition });
-  posthog.captureLog({
-    body: "faq answer opened",
-    level: "info",
-    attributes: { faq_position: faqPosition },
-  });
+  clarity.setTag("pergunta", String(faqPosition));
+  clarity.sendEvent("abriu_faq");
 }
 
 /**
@@ -149,8 +152,8 @@ export function trackFaqOpen(faqPosition) {
  * @returns {() => void} Desliga a medicao: cancela as duas assinaturas e desconecta o observador.
  */
 export function startMeasurement(reachById = {}) {
-  const cancelTrackers = consent.subscribeToConsent(syncTrackers);
-  syncTrackers();
+  const cancelTrackers = consent.subscribeToConsent(loadTrackers);
+  loadTrackers();
   const stopReach = reach.startMeasurement(reachById);
   return () => {
     cancelTrackers();

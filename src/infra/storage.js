@@ -67,51 +67,23 @@ export const writeLocalValue = (key, value) => writeValue("localStorage", key, v
  * (`.exemplo.com.br`) e o navegador só apaga com o mesmo `domain`. Sem lista de sufixos públicos: `domain=com.br` é
  * recusado pelo navegador e não faz mal.
  * @param {string[]} names - Nomes dos cookies.
+ * @param {boolean} [onlyExisting] - Evita escritas quando não há resíduos antes da inicialização.
  * @returns {void}
  */
-export function expireCookies(names) {
+export function expireCookies(names, onlyExisting = false) {
   try {
+    const existing = onlyExisting
+      ? (document.cookie || "").split(";").map((pair) => pair.trim().split("=")[0])
+      : null;
     const labels = window.location.hostname.split(".");
     const domains = [undefined, ...labels.slice(0, -1).map((_, i) => labels.slice(i).join("."))];
     for (const name of names) {
+      if (existing && !existing.includes(name)) continue;
       for (const domain of domains) {
         document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${domain ? `; domain=${domain}` : ""}`;
       }
     }
   } catch {
     /* cookie bloqueado: não há o que apagar */
-  }
-}
-
-/**
- * Nomes dos cookies que a página enxerga. Sem acesso, lista vazia.
- * @returns {string[]} Os nomes, na ordem de `document.cookie`.
- */
-export function readCookieNames() {
-  try {
-    return String(document.cookie ?? "")
-      .split(";")
-      .map((pair) => pair.split("=")[0].trim())
-      .filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Remove de um armazenamento do navegador as chaves que `matches` aceita. Storage bloqueado: nada a remover.
- * @param {"sessionStorage"|"localStorage"} store - Armazenamento limpo.
- * @param {(key: string) => boolean} matches - Diz se a chave sai.
- * @returns {void}
- */
-export function removeStoredValues(store, matches) {
-  try {
-    const storage = window[store];
-    for (let index = storage.length - 1; index >= 0; index--) {
-      const key = storage.key(index);
-      if (key !== null && matches(key)) storage.removeItem(key);
-    }
-  } catch {
-    /* storage bloqueado: nada a remover */
   }
 }

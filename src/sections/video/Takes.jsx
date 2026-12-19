@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { CtaButton } from "../../components/ui/CtaButton.jsx";
 import { DotField } from "../../components/visuals/DotField.jsx";
 import { FluidBackground } from "../../components/visuals/FluidBackground.jsx";
 import { Model3D } from "./Model3D.jsx";
@@ -10,9 +9,9 @@ import { BEAT_MS, OBJECTS_3D, getDelay } from "./timing.js";
 
 /**
  * Os takes que fecham o vídeo, depois da logo (cada um dura um número inteiro de batidas: o manifesto 8, os números 6, o
- * calendário 6, o arsenal 6; o último fica). Cada um é uma camada de tela cheia (z-4), toda em CSS (as animações
+ * calendário 6, o arsenal 6; o último fecha o ciclo). Cada um é uma camada de tela cheia (z-4), toda em CSS (as animações
  * `tick`, `grow`, `enter-side`, `roulette` e `mark` estão em styles/residual.css) e com o texto do próprio
- * site: o manifesto da dobra, os números do mapa, o checklist integrado, o que o Lithium entrega e o fechamento. Nenhum
+ * site: o manifesto da dobra, os números do programa, o checklist integrado, o que o Lithium entrega e o fechamento. Nenhum
  * take mostra preço. Sob movimento reduzido nada anima e cada take já mostra o seu estado final.
  */
 const PAGE =
@@ -181,15 +180,15 @@ function Roulette({ value, delay }) {
 }
 
 /**
- * Take 2, os números do mapa (1 app, 3 protocolos, 12 semanas, 1 objetivo): quatro linhas que entram de lados alternados e rolam até o valor.
+ * Take 2, os números do programa: quatro linhas que entram de lados alternados e rolam até o valor.
  * @param {object} props - Sem props.
- * @returns {JSX.Element} O take dos números do mapa.
+ * @returns {JSX.Element} O take dos números do programa.
  */
 export function TakeNumbers() {
   return (
     <div className={`${PAGE} bg-void text-bone`} aria-hidden="true">
       <div className={`${INNER} !justify-stretch`}>
-        {CONTENT.roadmap.numbers.map(({ valor, label, highlight }, i) => (
+        {CONTENT.video.numbers.map(({ valor, label, highlight }, i) => (
           <div
             className="flex flex-1 items-center justify-between gap-4 border-t border-line-strong motion-safe:animate-enter-side"
             style={{ "--side": i % 2 ? 1 : -1, animationDelay: `${i * BEAT_MS}ms` }}
@@ -343,16 +342,11 @@ export function TakeArsenal({ startAt }) {
 }
 
 /**
- * Take 5, o fechamento ("Apenas faça."), o último e o que fica: a headline do fechamento do site em escala de cartaz, a
- * primeira linha em contorno e a segunda cheia, batendo, com os cantos se desenhando e o botão do site (sem preço) e, depois, o de replay (`onRepeat`).
- * @param {object} props
- * @param {() => void} props.onRepeat - Repete o vídeo pelo botão de replay.
- * @param {number} props.replayAt - Tempo, em ms, até o replay aparecer.
+ * Último take: a headline em escala de cartaz antes de voltar à abertura.
  * @returns {JSX.Element} O take de fechamento.
  */
-export function TakeDoIt({ onRepeat, replayAt }) {
-  const replay = useFrames(undefined, [replayAt]) > 0;
-  const [primeira, segunda] = CONTENT.closing.headline.lines;
+export function TakeDoIt() {
+  const [primeira, segunda] = CONTENT.video.closingLines;
   return (
     <div className={`${PAGE} bg-void text-bone`}>
       <FluidBackground />
@@ -368,31 +362,6 @@ export function TakeDoIt({ onRepeat, replayAt }) {
           <span {...beat(0, OUTLINED)}>{primeira}</span>
           <span {...beat(180)}>{segunda}</span>
         </h2>
-        <div className="mt-8 w-full motion-safe:animate-reveal [--delay:600ms]">
-          <CtaButton position="video" />
-        </div>
-        {/* O replay, escondido (e ocupando o lugar, para nada pular) até `replayEm` ms, 2 s depois de a música parar: recomeça o vídeo do play, e o clique vale como o gesto que o áudio pede. */}
-        <button
-          type="button"
-          className={`${replay ? "motion-safe:animate-emerge" : "invisible"} mt-4 inline-flex min-h-12 items-center gap-3 border border-line-strong px-5 py-3 font-secondary text-label uppercase tracking-[0.04em] text-bone transition-[background,color] duration-(--motion-fast) hover:bg-bone hover:text-void focus-visible:bg-bone focus-visible:text-void`}
-          onClick={onRepeat}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-            <path d="M3 3v5h5" />
-          </svg>
-          Assistir de novo
-        </button>
       </div>
     </div>
   );
@@ -401,14 +370,14 @@ export function TakeDoIt({ onRepeat, replayAt }) {
 /**
  * Os cartazes do gancho, um por corte seco: [fundo e tinta, linhas]. Cada linha enche a largura (o corpo sai do tamanho da maior);
  * `*...*` pinta o trecho no acento; `w` é a largura de um caractere, em em (0,5 se omitido; as letras estreitas, como o I, pedem menos).
- * O texto é a pergunta do espelho da página (CONTENT.mirror.title), em três golpes. O último, em vermelho, é o fundo do play: quando ele sai, o triângulo vira o L.
+ * O texto é a pergunta do espelho da página (CONTENT.mirror.title), em três golpes. O último, em vermelho, dá lugar à marca antes do primeiro take 3D.
  */
 const HOOK = [
   { look: "bg-void text-bone", lines: ["Mais *6*", "meses"] },
   { look: "bg-bone text-void", lines: ["Treinando"] },
   { look: "bg-accent text-void", lines: ["Invisível?"], w: 0.4 },
 ];
-// ms depois do clique em que cada cartaz entra (o primeiro, no clique) e, o último, em que o gancho sai (1500 ms: quando o play começa a virar o L).
+// Instantes, em ms, em que os cartazes mudam e dão lugar à marca.
 const HOOK_TIMES = [600, 1050, 1500];
 const accent = (line) =>
   line.split("*").map((part, i) =>
@@ -422,8 +391,7 @@ const accent = (line) =>
   );
 
 /**
- * O gancho (do clique até 1,5 s, a janela em que a tela ficava parada antes do play virar o L): a pergunta da página em três cartazes de corte seco.
- * Passado o último, não desenha nada e deixa ver, por baixo, o vermelho e o play. Sob movimento reduzido nada bate: os cortes seguem os mesmos.
+ * O gancho apresenta a pergunta da página em três cartazes de corte seco antes de revelar a marca.
  * @param {object} props
  * @param {number} props.startAt - Hora em que o estágio devia entrar.
  * @returns {JSX.Element|null} O cartaz atual do gancho, ou nada depois do último.
@@ -449,12 +417,11 @@ export function TakeHook({ startAt }) {
   );
 }
 
-/** O giro de todos: de frente (como o L chato do play) por 0,25 s e depois acelerando, o mesmo giro de um objeto para o outro. */
+/** O giro de todos: de frente por 0,25 s e depois acelerando, o mesmo giro de um objeto para o outro. */
 const spin = (t) => [0, t < 0.25 ? 0 : Math.pow(t - 0.25, 1.7) * 3.2, 0];
 
 /**
- * Take A (6 batidas), o L em 3D: no drop, o L chato do play vira, em corte seco no mesmo lugar e no mesmo vermelho, o L do app em
- * arestas, de frente, que começa a girar; da batida 2 em diante, a cada meia batida, o objeto troca pelos outros 3D do app (raio,
+ * Take A (6 batidas), o L em 3D: o L do app, em arestas sobre o vermelho, começa a girar; da batida 2 em diante, a cada meia batida, o objeto troca pelos outros 3D do app (raio,
  * engrenagem, espada, medalha, relógio, perfil, cruz), todos no mesmo giro, e a última batida é o "lithium" em 3D, que fica até o corte.
  * @param {object} props
  * @param {number} props.startAt - Hora em que o estágio devia entrar.

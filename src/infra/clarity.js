@@ -30,7 +30,7 @@ function getClarity() {
 
 /**
  * Fábrica do Clarity: injeta o script uma vez por carga, SEM esperar o aviso, e envia tags e eventos. O Clarity grava a
- * sessão (replay) e o mapa de calor; quem decide se ele usa cookies é a Consent API v2: nasce com tudo `denied` (anônimo, sem
+ * sessão (replay) e o mapa de calor; quem decide se ele usa cookies é a Consent API v2: sem aceite, tudo fica `denied` (anônimo, sem
  * `_clck` e `_clsk`) e só `analytics_Storage` passa a `granted` no aceite. `ad_Storage` fica sempre `denied`: a landing não usa
  * os anúncios da Microsoft.
  * @param {() => (boolean|null)} readConsent - Lê a resposta do consentimento; só `true` libera os cookies de análise.
@@ -40,7 +40,7 @@ function getClarity() {
 export function createClarity(readConsent, getTags = () => ({})) {
   let isInjected = false; // o script que ESTE módulo põe na página; `window.clarity` alheio não conta
   let hasFailed = false; // o script não carregou (bloqueado): o stub enfileiraria para sempre
-  let isGranted = false; // o último estado de cookies enviado ao Clarity (o padrão enviado na injeção é negado)
+  let isGranted = false;
   let hasTagged = false;
   let hasWarned = false;
 
@@ -70,11 +70,39 @@ export function createClarity(readConsent, getTags = () => ({})) {
     }
   }
 
+  /** @param {boolean|null} consent - Resposta lida antes de iniciar o SDK. */
+  function injectClarity(consent) {
+    if (getTrackerWindow().clarity) return false; // clarity de outra origem: este módulo não assume o que não carregou
+    try {
+      // Um cookie antigo pode restaurar o aceite dentro do SDK mesmo com track=false.
+      // Sem resíduos, nem mesmo uma expiração deve ser escrita na inicialização.
+      if (consent !== true) expireCookies(CLARITY_COOKIE_NAMES, true);
+      const clarity = /** @type {ClarityFunction} */ (
+        function () {
+          (clarity.q = clarity.q || []).push(arguments);
+        }
+      );
+      getTrackerWindow().clarity = clarity;
+      sendConsent(consent === true);
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = `https://www.clarity.ms/tag/${getClarityId()}`;
+      script.onerror = () => {
+        hasFailed = true;
+        console.warn("[Clarity] Script blocked or unavailable");
+      };
+      document.head.appendChild(script);
+      return true;
+    } catch {
+      hasFailed = true;
+      console.warn("[Clarity] Initialization failed");
+      return false;
+    }
+  }
+
   /**
-   * Idempotente: um script por carga de página. A primeira chamada põe o stub, enfileira o padrão negado e só então
-   * carrega o script (sem corrida com o primeiro envio). Cada chamada alinha o Clarity com a resposta do aviso: `true`
-   * libera `analytics_Storage`; qualquer outra volta a negá-lo. A recusa explícita (`false`), ou o aceite retirado,
-   * expira `_clck` e `_clsk` mesmo sem script nesta carga (cookie de uma visita anterior que aceitou).
+   * A configuração pública do projeto desativa cookies por padrão. Enfileira somente a
+   * decisão vigente antes da injeção. Ao revogar, o SDK reinicia a coleta sem cookies.
    * @returns {void}
    */
   function loadClarity() {
@@ -82,52 +110,34 @@ export function createClarity(readConsent, getTags = () => ({})) {
     if (!isEligible(false)) {
       if (!hasWarned) {
         hasWarned = true;
-        console.warn(
-          "[Clarity] ID não configurado ou inválido (VITE_CLARITY_ID): script não carregado",
-        );
+        console.warn("[Clarity] Invalid or missing VITE_CLARITY_ID");
       }
       return;
     }
     if (!isInjected) {
-      if (getTrackerWindow().clarity) return; // clarity de outra origem: este módulo não assume o que não carregou
-      try {
-        const clarity = /** @type {ClarityFunction} */ (
-          function () {
-            (clarity.q = clarity.q || []).push(arguments);
-          }
-        );
-        getTrackerWindow().clarity = clarity;
-        sendConsent(false); // o padrão negado entra na fila antes do script existir
-        const script = document.createElement("script");
-        script.async = true;
-        script.src = `https://www.clarity.ms/tag/${getClarityId()}`;
-        script.onerror = () => {
-          hasFailed = true;
-          console.warn("[Clarity] script bloqueado (CSP, adblock ou rede)");
-        };
-        document.head.appendChild(script);
-        isInjected = true;
-      } catch {
-        return;
-      }
+      isInjected = injectClarity(consent);
+      if (!isInjected) return;
     }
     const wasGranted = isGranted;
     if ((consent === true) !== isGranted) sendConsent(consent === true);
-    if (consent === false || (consent !== true && wasGranted)) expireCookies(CLARITY_COOKIE_NAMES);
+    if (wasGranted && !isGranted) {
+      expireCookies(CLARITY_COOKIE_NAMES);
+      hasTagged = false;
+    }
     if (!hasTagged) {
       hasTagged = true;
-      for (const [key, value] of Object.entries(getTags())) if (value) setTag(key, value);
+      for (const [key, value] of Object.entries(getTags())) setTag(key, value);
     }
   }
 
   /**
    * @param {string} key - Nome da tag (filtro no painel do Clarity).
-   * @param {string} value - Valor da tag.
+   * @param {string|undefined} value - Valor da tag.
    * @returns {void}
    */
   function setTag(key, value) {
     try {
-      if (isEligible()) getClarity()?.("set", key, value);
+      if (value && isEligible()) getClarity()?.("set", key, value);
     } catch {
       /* o tracker não derruba a página */
     }

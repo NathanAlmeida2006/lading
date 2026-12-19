@@ -12,31 +12,10 @@ import { formatReais } from "./valueStack.js";
  */
 
 /**
- * @typedef MapState Estado do Mapa: uma tela do app.
- * @property {string} cover - Número da capa (`"01"`).
- * @property {string} src - Imagem da tela.
- * @property {string} [position] - Classe de enquadramento da imagem (`object-[...]`).
- * @property {string} range - Faixa curta acima do nome.
- * @property {string} name - Nome do estado.
- * @property {string} text - Descrição.
- */
-
-/**
- * @typedef MapNumber Número em destaque do Mapa.
+ * @typedef MapNumber Número em destaque no vídeo.
  * @property {number} valor - O número.
  * @property {string} label - O que ele conta.
  * @property {boolean} [highlight] - Marca o número em destaque.
- */
-
-/**
- * @typedef Voice Voz da Leva: um protocolo.
- * @property {string} name - Nome do protocolo.
- * @property {string} governs - O que o protocolo governa.
- * @property {string} where - Onde ele vive.
- * @property {string} speech - A fala do protocolo.
- * @property {string} src - Imagem da tela do protocolo.
- * @property {string} [position] - Classe de enquadramento da imagem (`object-[...]`).
- * @property {boolean} [zoom] - Aproxima a imagem em 5% (o card recorta o excesso).
  */
 
 /**
@@ -66,15 +45,12 @@ import { formatReais } from "./valueStack.js";
  * @property {{label: string}} intro
  * @property {{text: string, cta: string}} dock
  * @property {{label: string, title: string, sub: string, cta: string, cards: MirrorCard[]}} mirror
- * @property {{title: string, steps: {id: string, name: string, text: string}[]}} demo
- * @property {{label: string, title: string, assessment: {note: number, max: number}|null, testimonials: {src: string|null, alt: string}[]}} proof - Um item por print de cliente: `src` é o arquivo (`null` = vaga/placeholder) e `alt`, a transcrição; só o que CONFIG traz publicável (validation.js), e `avaliacao` é `null` sem nota publicável.
+ * @property {{title: string, animation: string}} demo - Só para o leitor de tela: o nome da seção e o que a animação mostra.
+ * @property {{title: string, text: string, cta: string}} demoInvite - O convite para testar a demo, logo depois da animação.
+ * @property {{label: string, title: [string, string], assessment: {note: number, max: number}|null, testimonials: {src: string|null, alt: string}[]}} proof - Um item por print de cliente: `src` é o arquivo (`null` = vaga/placeholder) e `alt`, a transcrição; só o que CONFIG traz publicável (validation.js), e `avaliacao` é `null` sem nota publicável.
  * @property {{title: string[], shortVideos: string, news: string, open: string, videos: (VibeCard & {avatar: string})[], shorts: VibeCard[], newsItem: VibeCard & {summary: string}}} vibe
- * @property {{title: string, sub: string, idle: string}} video
- * @property {{title: string, sub: string, note: string, before: string, after: string, areas: {name: string, before: number, after: number}[]}} spectrum
- * @property {{label: string, states: MapState[], numbers: MapNumber[], cta: string}} roadmap
- * @property {{label: string, title: string, sub: string, voices: Voice[]}} batch
+ * @property {{numbers: MapNumber[], closingLines: string[]}} video
  * @property {{cta: string, guarantee: {title: string, text: string, seals: Seal[]}}} offer
- * @property {{headline: {lines: string[]}, title: string[], label: string, sub: string, cta: string, conditions: string}} closing - `headline` alimenta o último take do vídeo; o site usa `title`.
  * @property {string} objectionsLabel
  * @property {string} objectionsTitle
  * @property {{tagline: string}} footer
@@ -102,18 +78,17 @@ const TOTAL_SESSIONS = MECHANISM.weeks * MECHANISM.requiredSessions;
 const PRICE = formatPrice(price);
 const INSTALLMENTS = `${installments}x de ${formatPrice(installment)}`;
 const GUARANTEE_DAYS = CONFIG.offer.guaranteeDays;
-const GUARANTEE = `${GUARANTEE_DAYS} dias de garantia`;
 
 /** @type {Content} */
 export const CONTENT = {
   fold: {
     label: "hipertrofia · natural",
-    headline: { lines: ["Chega de", "Improviso"] },
+    headline: { lines: ["Treina e", "nada muda?"] },
     promise: { text: CORE_PROMISE },
     subheadline: {
-      text: "Tudo o que você precisa para estruturar sua hipertrofia natural: treino, dieta e recuperação reunidos em um único aplicativo.",
+      text: "Organize seu treino, dieta e sono com um método de 12 semanas feito pra quem treina natural.",
     },
-    cta: "Comprar acesso vitalício",
+    cta: "Conhecer o Lithium",
     // Duas frases curtas na barra da base da dobra: o número em destaque e o que ele conta.
     highlights: [
       { valor: 3, label: "protocolos" },
@@ -147,74 +122,20 @@ export const CONTENT = {
       },
     ],
   },
-  roadmap: {
-    label: "como funciona na prática",
-    cta: "Garantir meu acesso vitalício",
-    states: [
-      // imagem: tela inicial do app · leitura: App Exclusivo (PWA) · origem: CONFIG.entrega
-      {
-        cover: "01",
-        src: "/images/image6.webp",
-        position: "object-[50%_10%]",
-        range: "App direto no celular",
-        name: "Seu Quartel-General no Bolso",
-        text: "Instalado direto na tela inicial do seu celular sem anúncios. Treino, carga, dieta e metas a um toque de distância.",
-      },
-      // imagem: tela do Social Vibe · leitura: Social Vibe · origem: CONFIG.valueStack
-      {
-        cover: "02",
-        src: "/images/image7.webp",
-        position: "object-[50%_10%]",
-        range: "Mentalidade",
-        name: "Social Vibe",
-        text: "Ambiente feito para quem leva o treino a sério. Menos distração de rede social, mais cabeça no jogo e constância em silêncio.",
-      },
-      // imagem: tela do Checklist Integrado · leitura: Checklist Integrado · origem: CONFIG.valueStack
-      {
-        cover: "03",
-        src: "/images/image8.webp",
-        range: "Disciplina diária",
-        name: "Checklist de Execução",
-        text: "O aplicativo cobra o que você prometeu fazer. Marque treino, dieta e sono no dia e veja na sua cara se você está evoluindo ou dando desculpa.",
-      },
-    ],
-    numbers: [
-      { valor: TOTAL_SESSIONS, label: "TREINOS PRONTOS" },
-      { valor: 3, label: "PROTOCOLOS INTEGRADOS" },
-      { valor: MECHANISM.weeks, label: "SEMANAS DE EVOLUÇÃO", highlight: true },
-      { valor: 1, label: "PAGAMENTO ÚNICO" },
-    ],
-  },
-  // O celular navegando pelo app (AppShowcase.jsx): um passo por tela real do app, na ordem em que aparecem.
   demo: {
     title: "O app por dentro",
-    steps: [
-      {
-        id: "hoje",
-        name: "Hoje",
-        text: "O dia em três toques: como foi a noite, o treino e o que você comeu.",
-      },
-      {
-        id: "trilha",
-        name: "Trilha",
-        text: "Cada protocolo, passo a passo, uma etapa de cada vez.",
-      },
-      {
-        id: "exercicios",
-        name: "Exercícios",
-        text: "O jeito certo de executar cada movimento, com o músculo trabalhado em destaque.",
-      },
-      {
-        id: "treino",
-        name: "Treino",
-        text: "A ficha já vem com a carga. Marque cada série quando terminar.",
-      },
-    ],
+    animation:
+      "Animação do app Lithium: no Treino A, a carga é ajustada, cada série é marcada e o descanso começa a contar.",
+  },
+  demoInvite: {
+    title: "Agora é a sua vez",
+    text: "Veja na prática como funciona o único controle de treino que te faz evoluir toda semana, sem cadastro.",
+    cta: "Testar a demo grátis",
   },
   // Prova social: o rótulo e o título são copy daqui; os prints e a nota vêm de CONFIG, só os publicáveis (validation.js).
   proof: {
     label: "quem já usa o app",
-    title: "Usuários do app",
+    title: ["Usuários", "do app"],
     assessment:
       CONFIG.assessment && !getRatingIssues(CONFIG.assessment).length
         ? {
@@ -228,23 +149,13 @@ export const CONTENT = {
     })),
   },
   video: {
-    title: "Lithium em ação",
-    sub: "Tudo o que você recebe, em 30 segundos. Ligue o som e sinta o ritmo.",
-    idle: "Toque no play para começar",
-  },
-  spectrum: {
-    title: "Espectro",
-    sub: `Cinco áreas que sobem juntas quando o treino deixa de ser improviso.`,
-    note: "Seu Depois se constrói treino a treino.",
-    before: "Antes",
-    after: "Depois",
-    areas: [
-      { name: "Estética", before: 30, after: 85 },
-      { name: "Força", before: 35, after: 88 },
-      { name: "Confiança", before: 25, after: 80 },
-      { name: "Disciplina", before: 30, after: 90 },
-      { name: "Foco", before: 20, after: 82 },
+    numbers: [
+      { valor: TOTAL_SESSIONS, label: "TREINOS PRONTOS" },
+      { valor: 3, label: "PROTOCOLOS INTEGRADOS" },
+      { valor: MECHANISM.weeks, label: "SEMANAS DE EVOLUÇÃO", highlight: true },
+      { valor: 1, label: "PAGAMENTO ÚNICO" },
     ],
+    closingLines: ["Apenas", "Faça."],
   },
   // Rótulos fixos do mural do app. As capas são public/images/vibe-N.webp (origem em source-media/social-vibe).
   vibe: {
@@ -292,42 +203,6 @@ export const CONTENT = {
       position: "object-[50%_30%]",
     },
   },
-  batch: {
-    label: "o que você leva no arsenal",
-    title: "Você treina duro. Agora treine certo.",
-    sub: "Treino que progride toda semana, dieta feita para quem é natural e sono que recupera de verdade. Tudo pronto no app, sem você precisar montar nada.",
-    voices: [
-      // imagem: tela do Protocolo Hipertrofia
-      {
-        name: "Protocolo Hipertrofia",
-        governs: "Treino",
-        where: `${MECHANISM.weeks} semanas`,
-        speech:
-          "Volume cirúrgico para naturais. Menos lixo no treino, mais tensão mecânica e progressão de carga toda semana.",
-        src: "/images/image3.webp",
-      },
-      // imagem: tela do Protocolo Dieta
-      {
-        name: "Protocolo Dieta",
-        governs: "Combustível",
-        where: "no app",
-        zoom: true,
-        speech:
-          "Comida de verdade calculada para ganhar massa densa. Sem bulking sujo que só te dá barriga e sem cardápio impossível de seguir.",
-        src: "/images/image4.webp",
-      },
-      // imagem: tela do Protocolo Sono
-      {
-        name: "Protocolo Sono",
-        governs: "Recuperação",
-        where: "no app",
-        speech:
-          "Quem é natural não tem hormônio sintético para mascarar treino mal recuperado. Ajuste seu sono e transforme descanso em músculo.",
-        src: "/images/image5.webp",
-        position: "object-[50%_0%]",
-      },
-    ],
-  },
   offer: {
     cta: "Quero o Lithium agora",
     guarantee: {
@@ -339,15 +214,6 @@ export const CONTENT = {
         { icon: "guarantee", text: `Garantia de ${GUARANTEE_DAYS} dias.` },
       ],
     },
-  },
-  closing: {
-    // Só o último take do vídeo lê `headline`; o fechamento do site usa `title` (a primeira linha em contorno).
-    headline: { lines: ["Apenas", "Faça."] },
-    title: [`Mais ${MECHANISM.weeks} semanas de evolução`, "ou desculpas?"],
-    label: "sua escolha",
-    sub: "O tempo vai passar de qualquer jeito. A única diferença é se você vai continuar improvisando na academia ou executar um plano feito para quem é natural.",
-    cta: `Começar minhas ${MECHANISM.weeks} semanas agora`,
-    conditions: `Pagamento único · Acesso imediato · ${GUARANTEE}`,
   },
   objectionsLabel: "dúvidas antes de comprar",
   objectionsTitle: "Perguntas frequentes",

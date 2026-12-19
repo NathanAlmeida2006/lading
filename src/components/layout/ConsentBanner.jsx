@@ -1,4 +1,4 @@
-import { Component, useEffect, useState } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CONFIG } from "../../infra/config.js";
 import { answerConsent, useConsent } from "../../infra/instrumentation.js";
 import { getDocumentUrl } from "../../infra/validation.js";
@@ -6,8 +6,7 @@ import { getDocumentUrl } from "../../infra/validation.js";
 /**
  * Consentimento antes do evento de terceiro (RNF-L23).
  *
- * O Clarity (sessão e mapa de calor) e o PostHog (funil) carregam já no início, anônimos e sem cookies; o aceite só libera os
- * cookies deles. O pixel da Meta (marketing) continua esperando o aceite (o orquestrador está em instrumentation.js, não aqui).
+ * O Clarity mede o funil sem cookies até o aceite. O pixel da Meta (marketing) continua esperando o aceite (o orquestrador está em instrumentation.js, não aqui).
  *
  * Barra fixa na base, NÃO modal (decisão do dono em 16/12/2026, depois do primeiro dia de anúncio): o modal de 25/11/2026
  * apagava a dobra e travava a rolagem e o CTA até a resposta. Com a barra aberta a página segue rolando e o CTA segue
@@ -23,11 +22,11 @@ const SHOW_DELAY_MS = 1500;
 const BAR =
   "fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 " +
   "pl-[max(--spacing(4),env(safe-area-inset-left))] pr-[max(--spacing(4),env(safe-area-inset-right))] " +
-  "pt-2.75 pb-[max(--spacing(2.75),env(safe-area-inset-bottom))] bg-surface-1 text-bone border-t border-line-strong " +
+  "pt-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] rounded-t-dialog bg-surface-1 text-bone border-t border-line-strong " +
   "animate-rise motion-reduce:animate-none";
 
 const BUTTON =
-  "inline-flex items-center justify-center min-h-11 px-3 border border-line-strong rounded-xs cursor-pointer " +
+  "inline-flex items-center justify-center min-h-11 px-3 rounded-control border border-line-strong cursor-pointer " +
   "bg-transparent font-tertiary text-sm font-semibold text-bone";
 
 const PRIVACY_URL = getDocumentUrl(CONFIG.legal.privacyPolicy);
@@ -47,10 +46,32 @@ function ConsentBar() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (!isReady || isDecided) return null;
+  const bar = useRef(null);
+  const isVisible = isReady && !isDecided;
+  useLayoutEffect(() => {
+    const node = bar.current;
+    if (!node) return;
+    const root = document.documentElement;
+    const update = () =>
+      root.style.setProperty(
+        "--consent-height",
+        `${Math.ceil(node.getBoundingClientRect().height)}px`,
+      );
+    update();
+    root.classList.add("consent-open");
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      root.classList.remove("consent-open");
+      root.style.removeProperty("--consent-height");
+    };
+  }, [isVisible]);
+
+  if (!isVisible) return null;
 
   return (
-    <aside className={BAR} aria-label="Aviso de cookies">
+    <aside ref={bar} className={BAR} aria-label="Aviso de cookies">
       <p className="w-full xs:w-auto xs:flex-1 min-w-0 font-tertiary text-caption [--text-caption:11.05px] text-silver text-center">
         Aceitar uso de cookies para navegação?{" "}
         {PRIVACY_URL && (

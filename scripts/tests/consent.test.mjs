@@ -98,7 +98,14 @@ test("sem URL confirmada o InitiateCheckout nao sai; com URL confirmada, sai uma
       setItem: (k, v) => armazem.set(k, v),
     },
   };
-  globalThis.document = { createElement: () => ({}), head: { appendChild() {} } };
+  globalThis.document = {
+    getElementById() {},
+    querySelector() {},
+    addEventListener() {},
+    removeEventListener() {},
+    createElement: () => ({}),
+    head: { appendChild() {} },
+  };
   globalThis.IntersectionObserver = class {
     observe() {}
     unobserve() {}
@@ -150,6 +157,10 @@ async function comPixel(corpo) {
     location: { hostname: "www.exemplo.com.br" },
   };
   globalThis.document = {
+    getElementById() {},
+    querySelector() {},
+    addEventListener() {},
+    removeEventListener() {},
     createElement: () => ({}),
     head: { appendChild: (el) => scripts.push(el) },
     set cookie(valor) {
@@ -180,7 +191,7 @@ async function comPixel(corpo) {
   }
 }
 
-test("checkout nao confirmado: nenhum dos tres registra o clique; confirmado: cada um registra uma vez", async () => {
+test("Only confirmed checkout links emit one event per provider", async () => {
   await comRastreadores(async () => {
     carga({ sessao: new Map(), local: new Map([["fluor:consent", "true"]]) });
     const m = await fresco();
@@ -190,18 +201,15 @@ test("checkout nao confirmado: nenhum dos tres registra o clique; confirmado: ca
       clarity: (globalThis.window.clarity.q ?? []).filter(
         (a) => a[0] === "event" && a[1] === "clicou_checkout",
       ).length,
-      posthog: globalThis.window.posthog.filter(
-        (a) => a[0] === "capture" && a[1] === "checkout_started",
-      ).length,
     });
     const confirmada = CONFIG.checkout.confirmedUrl;
     try {
       CONFIG.checkout.confirmedUrl = false;
       m.trackCheckoutStart("dobra");
-      assert.deepEqual(conta(), { pixel: 0, clarity: 0, posthog: 0 });
+      assert.deepEqual(conta(), { pixel: 0, clarity: 0 });
       CONFIG.checkout.confirmedUrl = true;
       m.trackCheckoutStart("dobra");
-      assert.deepEqual(conta(), { pixel: 1, clarity: 1, posthog: 1 });
+      assert.deepEqual(conta(), { pixel: 1, clarity: 1 });
     } finally {
       CONFIG.checkout.confirmedUrl = confirmada;
     }
@@ -229,11 +237,12 @@ test("aceitar e depois recusar: revoke, _fbp e _fbc expirados (host e dominio re
       }
     }
     const before = chamadas().length;
+    const original = CONFIG.checkout.confirmedUrl;
     CONFIG.checkout.confirmedUrl = true;
     try {
       m.trackCheckoutStart("topo");
     } finally {
-      CONFIG.checkout.confirmedUrl = false;
+      CONFIG.checkout.confirmedUrl = original;
     }
     assert.equal(chamadas().length, before, "evento saiu depois da revogacao");
   });
@@ -270,7 +279,7 @@ const fakeStorage = (map) => ({
   removeItem: (k) => map.delete(k),
 });
 
-// Ids e chave de teste dos três rastreadores; restaura a janela, o document e o CONFIG ao fim.
+// IDs de teste dos rastreadores; restaura a janela, o document e o CONFIG ao fim.
 async function comRastreadores(corpo) {
   const before = {
     window: globalThis.window,
@@ -278,12 +287,9 @@ async function comRastreadores(corpo) {
     IntersectionObserver: globalThis.IntersectionObserver,
     pixel: CONFIG.pixel.id,
     clarity: CONFIG.clarity.id,
-    posthog: { ...CONFIG.posthog },
   };
   CONFIG.pixel.id = "123";
   CONFIG.clarity.id = "abc123";
-  CONFIG.posthog.key = "phc_teste";
-  CONFIG.posthog.host = "https://us.i.posthog.com";
   try {
     return await corpo();
   } finally {
@@ -297,7 +303,6 @@ async function comRastreadores(corpo) {
     }
     CONFIG.pixel.id = before.pixel;
     CONFIG.clarity.id = before.clarity;
-    Object.assign(CONFIG.posthog, before.posthog);
   }
 }
 
@@ -317,6 +322,10 @@ function carga({ sessao, local, cookie = "", href = "https://www.lithium.app.br/
     localStorage: fakeStorage(local),
   };
   globalThis.document = {
+    getElementById() {},
+    querySelector() {},
+    addEventListener() {},
+    removeEventListener() {},
     createElement: () => ({}),
     head: {
       appendChild: (el) => {
@@ -339,43 +348,12 @@ function carga({ sessao, local, cookie = "", href = "https://www.lithium.app.br/
   return { scripts, cookies, log };
 }
 
-test("PostHog: carrega no F5 sem esperar o aviso, em memory; aceitar faz set_config, e reabrir a escolha volta a memory", async () => {
-  await comRastreadores(async () => {
-    const sessao = new Map();
-    const local = new Map();
-    carga({ sessao, local });
-    let m = await fresco();
-    m.startMeasurement({});
-    assert.equal(globalThis.window.posthog._i[0][1].persistence, "memory");
-    m.answerConsent(true);
-    m.answerConsent(null);
-    assert.deepEqual(
-      globalThis.window.posthog.filter((a) => a[0] === "set_config").map((a) => a[1].persistence),
-      ["localStorage+cookie", "memory"],
-    );
-
-    carga({ sessao, local }); // F5: a janela e o SDK somem, o sessionStorage e o localStorage ficam
-    m = await fresco();
-    m.startMeasurement({});
-    assert.equal(globalThis.window.posthog._i.length, 1, "um init so por carga");
-    assert.equal(globalThis.window.posthog._i[0][1].persistence, "memory");
-    m.answerConsent(true);
-    assert.deepEqual(
-      globalThis.window.posthog.filter((a) => a[0] === "set_config").map((a) => a[1].persistence),
-      ["localStorage+cookie"],
-    );
-  });
-});
-
-test("Clarity e PostHog carregam na largada mesmo sem resposta; o Pixel da Meta so depois do aceite", async () => {
+test("Clarity starts immediately and Meta Pixel waits for consent", async () => {
   await comRastreadores(async () => {
     const { scripts } = carga({ sessao: new Map(), local: new Map() });
     const m = await fresco();
     m.startMeasurement({});
-    assert.deepEqual(scripts.map((el) => new URL(el.src).hostname).sort(), [
-      "us.i.posthog.com",
-      "www.clarity.ms",
-    ]);
+    assert.deepEqual(scripts.map((el) => new URL(el.src).hostname).sort(), ["www.clarity.ms"]);
     assert.deepEqual(
       [...globalThis.window.clarity.q].map((a) => [...a]),
       [["consentv2", { ad_Storage: "denied", analytics_Storage: "denied" }]],
@@ -383,7 +361,6 @@ test("Clarity e PostHog carregam na largada mesmo sem resposta; o Pixel da Meta 
     m.answerConsent(true);
     assert.deepEqual(scripts.map((el) => new URL(el.src).hostname).sort(), [
       "connect.facebook.net",
-      "us.i.posthog.com",
       "www.clarity.ms",
     ]);
     assert.deepEqual(
@@ -393,28 +370,24 @@ test("Clarity e PostHog carregam na largada mesmo sem resposta; o Pixel da Meta 
   });
 });
 
-test("recusa fria: com false no localStorage e cookies de uma visita anterior, a largada apaga os dos tres rastreadores e so o Pixel fica sem script", async () => {
+test("Saved refusal expires Meta cookies and never writes Clarity cookies", async () => {
   await comRastreadores(async () => {
     const sessao = new Map();
-    const local = new Map([
-      ["fluor:consent", "false"],
-      ["ph_phc_teste_posthog", "1"],
-      ["__ph_opt_in_out_phc_teste", "1"],
-    ]);
+    const local = new Map([["fluor:consent", "false"]]);
     const { scripts, cookies } = carga({
       sessao,
       local,
-      cookie: "_fbp=1; _clck=2; ph_phc_teste_posthog=3",
+      cookie: "_fbp=1",
     });
     const m = await fresco();
     m.startMeasurement({});
-    assert.deepEqual(scripts.map((el) => new URL(el.src).hostname).sort(), [
-      "us.i.posthog.com",
-      "www.clarity.ms",
-    ]);
+    assert.deepEqual(scripts.map((el) => new URL(el.src).hostname).sort(), ["www.clarity.ms"]);
     assert.equal(globalThis.window.fbq, undefined);
-    assert.equal(globalThis.window.posthog._i[0][1].persistence, "memory");
-    for (const name of ["_fbp", "_fbc", "_clck", "_clsk", "ph_phc_teste_posthog"]) {
+    assert.equal(
+      cookies.some((value) => /^_cl(ck|sk)=/.test(value)),
+      false,
+    );
+    for (const name of ["_fbp", "_fbc"]) {
       assert.ok(
         cookies.some(
           (c) =>
@@ -459,65 +432,19 @@ test("loadTrackers antes de startMeasurement: cada script entra uma vez", async 
     m.loadTrackers();
     m.loadTrackers();
     m.startMeasurement({});
-    assert.deepEqual(scripts.map((el) => new URL(el.src).hostname).sort(), [
-      "us.i.posthog.com",
-      "www.clarity.ms",
-    ]);
+    assert.deepEqual(scripts.map((el) => new URL(el.src).hostname).sort(), ["www.clarity.ms"]);
   });
 });
 
-test("o loaded do PostHog marca ph=1 no Clarity; checkout confirmado sai por beacon; sem URL confirmada nada entra na fila", async () => {
-  await comRastreadores(async () => {
-    carga({ sessao: new Map(), local: new Map() });
-    globalThis.document.visibilityState = "hidden";
-    const m = await fresco();
-    m.startMeasurement({});
-    const tags = () =>
-      [...globalThis.window.clarity.q].filter((a) => a[0] === "set").map((a) => [...a]);
-    assert.deepEqual(tags(), [["set", "vis", "hidden"]]);
-    globalThis.window.posthog._i[0][1].loaded();
-    assert.deepEqual(tags(), [
-      ["set", "vis", "hidden"],
-      ["set", "ph", "1"],
-    ]);
-    const fila = () => globalThis.window.posthog.filter((a) => a[1] === "checkout_started");
-    const confirmada = CONFIG.checkout.confirmedUrl;
-    try {
-      CONFIG.checkout.confirmedUrl = false;
-      m.trackCheckoutStart("dobra");
-      assert.deepEqual(fila(), []);
-      CONFIG.checkout.confirmedUrl = true;
-      m.trackCheckoutStart("dobra");
-      assert.deepEqual(
-        fila().map((a) => [...a]),
-        [
-          [
-            "capture",
-            "checkout_started",
-            { cta_position: "dobra" },
-            { send_instantly: true, transport: "sendBeacon" },
-          ],
-        ],
-      );
-    } finally {
-      CONFIG.checkout.confirmedUrl = confirmada;
-    }
-  });
-});
-
-test("video_started sai uma vez por carga, mesmo com Parar e um play novo", async () => {
+test("Only the first video start is counted", async () => {
   await comRastreadores(async () => {
     carga({ sessao: new Map(), local: new Map([["fluor:consent", "true"]]) });
     const m = await fresco();
     m.startMeasurement({});
     m.trackVideoStart();
     m.trackVideoStart();
-    const fila = globalThis.window.posthog;
-    assert.equal(fila.filter((a) => a[0] === "capture" && a[1] === "video_started").length, 1);
-    assert.equal(
-      fila.filter((a) => a[0] === "captureLog" && a[1]?.body === "landing video started").length,
-      1,
-    );
+    const queue = globalThis.window.clarity.q;
+    assert.equal(queue.filter((a) => a[0] === "event" && a[1] === "iniciou_video").length, 1);
   });
 });
 
@@ -538,7 +465,7 @@ test("a URL e limpa antes de qualquer rastreador", async () => {
 // A ordem das assinaturas: o orquestrador carrega os scripts antes de o alcance decidir se cria o observador.
 test("o observador existe na largada, com ou sem aceite, e o aceite depois dela mantem a observacao", async () => {
   await comRastreadores(async () => {
-    CONFIG.clarity.id = null; // mesmo sem Clarity e sem Pixel elegivel, o PostHog mede anonimo: o observador sempre existe
+    CONFIG.clarity.id = null;
     for (const inicio of ["true", null]) {
       carga({ sessao: new Map(), local: new Map(inicio ? [["fluor:consent", inicio]] : []) });
       const observados = [];
@@ -568,7 +495,7 @@ test("desligar a medicao cancela o orquestrador: um aceite depois disso nao carr
     const parar = m.startMeasurement({});
     parar();
     m.answerConsent(true);
-    assert.equal(scripts.length, 2, "so Clarity e PostHog, carregados na largada");
+    assert.equal(scripts.length, 1, "Only Clarity loads at startup");
     assert.ok(
       scripts.every((el) => !el.src.includes("facebook")),
       "o Pixel nao carrega depois do desligamento",
@@ -620,11 +547,12 @@ test("window.fbq trocado por nao-funcao: nada sai, nada lanca e a revogacao aind
   await comPixel(({ m, cookies }) => {
     m.answerConsent(true);
     globalThis.window.fbq = "lixo";
+    const original = CONFIG.checkout.confirmedUrl;
     CONFIG.checkout.confirmedUrl = true;
     try {
       assert.doesNotThrow(() => m.trackCheckoutStart("dobra"));
     } finally {
-      CONFIG.checkout.confirmedUrl = false;
+      CONFIG.checkout.confirmedUrl = original;
     }
     assert.doesNotThrow(() => m.answerConsent(false));
     assert.ok(
@@ -666,3 +594,37 @@ test("sem aceite (null ou false), secoes alcancadas nao geram nenhuma atividade 
     }
   });
 });
+
+for (const position of [
+  "dobra",
+  "espelho",
+  "mapa",
+  "video",
+  "oferta",
+  "fechamento",
+  "rodape",
+  "doca",
+]) {
+  for (const accepted of [false, true]) {
+    test(`Checkout at ${position} with consent ${accepted} respects each provider's contract`, async () => {
+      await comRastreadores(async () => {
+        carga({ sessao: new Map(), local: new Map([["fluor:consent", String(accepted)]]) });
+        const module = await fresco();
+        module.loadTrackers();
+        module.trackCheckoutStart(position);
+        const commands = window.clarity.q.map((args) => [...args]);
+        assert.deepEqual(
+          commands.filter(([command]) => command === "event" || command === "set"),
+          [
+            ["set", "posicao_cta", position],
+            ["event", "clicou_checkout"],
+          ],
+        );
+        if (!accepted) return assert.equal(window.fbq, undefined);
+        const checkout = window.fbq.queue.filter((args) => args[1] === "InitiateCheckout");
+        assert.equal(checkout.length, 1);
+        assert.equal(checkout[0][2].posicaoCTA, position);
+      });
+    });
+  }
+}

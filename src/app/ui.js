@@ -5,7 +5,14 @@
 
 /** A coluna da página: 720px no celular, 1120px a partir de 1024, 1440px a partir de 1440. */
 export const ENVELOPE =
-  "w-full max-w-180 mx-auto px-4 md:px-8 lg:max-w-280 lg:px-12 wide:max-w-360 wide:px-16";
+  "mx-auto w-full max-w-180 px-(--page-gutter) [--page-gutter:var(--space-4)] " +
+  "md:[--page-gutter:var(--space-6)] lg:max-w-280 lg:[--page-gutter:var(--space-7)] " +
+  "wide:max-w-360 wide:[--page-gutter:var(--space-8)]";
+
+/** Respiro vertical das seções, distância entre grupos e distância dentro do cabeçalho. */
+export const SECTION_PADDING = "py-10 md:py-12 lg:py-16";
+export const SECTION_GAP = "gap-6 md:gap-8";
+export const HEADING_GAP = "gap-3 md:gap-4";
 
 /** A textura de grão, no ::before da superfície de marca. Nunca sobre texto corrido (RNF-G08). */
 export const GRAIN =
@@ -21,7 +28,7 @@ export const GRAIN =
 export const LAYER = "will-change-transform";
 
 /** Fundo de uma seção: o tema vive NA seção, e a troca no limite é em corte (RNF-L19). `clip`, nunca `hidden` (RNF-L37). */
-export const BLOCK = "relative overflow-clip bg-void text-bone border-t border-line";
+export const BLOCK = `relative overflow-clip bg-void text-bone border-t border-line ${SECTION_PADDING}`;
 
 /**
  * Uma linha de headline composta à mão; o texto sobe de dentro do recorte. Folga em cima e embaixo para o
@@ -33,9 +40,13 @@ export const LINE = "block overflow-y-clip pt-[0.2em] pb-[0.04em] -mt-[0.2em] -m
 /** Palavra só em contorno: fio de 1,5px no lugar do preenchimento (cor explícita, nunca currentColor). */
 export const OUTLINED = "text-transparent [-webkit-text-stroke:1.5px_var(--bone)]";
 
-/** Painel de tela cheia: a dobra e o fechamento. `min-h-svh`, nunca `vh` (RF-L09). */
-export const PANEL =
-  "relative flex flex-col min-h-svh py-4 lg:py-8 bg-void text-bone overflow-clip";
+/** A dobra e o menu têm o mesmo respiro para alinhar os controles no topo. */
+export const PANEL_PADDING =
+  "py-(--panel-padding) [--panel-padding:var(--space-4)] md:[--panel-padding:var(--space-5)] " +
+  "lg:[--panel-padding:var(--space-6)] tela-rasa:[--panel-padding:var(--space-3)]";
+
+/** A dobra ocupa ao menos a altura útil da tela, inclusive com a barra móvel do navegador. */
+export const PANEL = `relative flex min-h-svh flex-col gap-4 md:gap-6 tela-rasa:gap-3 bg-void text-bone overflow-clip ${PANEL_PADDING}`;
 
 export const RAW_NUMBERS =
   "flex flex-wrap justify-end gap-x-4 gap-y-2 text-right font-tertiary text-mono-reg tabular-nums";
@@ -54,7 +65,7 @@ export const padTwoDigits = (n) => String(n).padStart(2, "0");
 export const MASK = "[&_[data-line]]:pb-[0.08em]";
 
 /** Doze colunas iguais a partir de 1024px, com o vão horizontal da escala lg. */
-export const GRID_12 = "lg:grid lg:grid-cols-[repeat(12,1fr)] lg:gap-x-8";
+export const GRID_12 = "lg:grid lg:grid-cols-12 lg:gap-x-8";
 
 /** Trecho em destaque dentro de um texto corrido. */
 export const HIGHLIGHT = "text-bone font-bold";

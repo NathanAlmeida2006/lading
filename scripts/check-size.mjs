@@ -19,6 +19,8 @@ import { fileURLToPath } from "node:url";
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TETO_JS = 130 * 1024;
+// Tag pública + SDK 0.8.78 em gzip, medidos em 18/12/2026. Sem rede no CI.
+const CLARITY_GZIP_BYTES = 528 + 26524;
 const TETO_FONTES = 130 * 1024;
 // Teto de mídia em dist/ inteiro, por extensão. Total e por arquivo, em bytes.
 const TETOS_MIDIA = [
@@ -68,6 +70,13 @@ async function listarArquivos(pasta, prefixo = "") {
 
 // Só dist/assets, o bundle da landing: as páginas legais têm JS próprio em dist/documents (vite.documents.config.js).
 const js = await somar(join(raiz, "dist", "assets"), [".js"], true);
+const firstPage = await readFile(join(raiz, "dist", "index.html"), "utf8");
+const initialScripts = new Set(
+  [...firstPage.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((match) => match[1]),
+);
+let initialBytes = CLARITY_GZIP_BYTES;
+for (const path of initialScripts)
+  initialBytes += gzipSync(await readFile(join(raiz, "dist", path))).length;
 const css = await somar(join(raiz, "dist", "assets"), [".css"], true);
 const fontes = await somar(join(raiz, "public", "fonts"), [".woff2", ".otf"], false);
 
@@ -77,6 +86,9 @@ const veredito = (valor, teto) => (valor <= teto ? "ok  " : "ESTOUROU");
 console.log("");
 console.log(
   `  RNF-L04  JS comprimido   ${kb(js).padStart(9)}  / ${kb(TETO_JS)}  ${veredito(js, TETO_JS)}`,
+);
+console.log(
+  `           Initial JS + Clarity (${kb(CLARITY_GZIP_BYTES)}) ${kb(initialBytes)} / ${kb(TETO_JS)}  ${veredito(initialBytes, TETO_JS)}`,
 );
 console.log(`           CSS comprimido  ${kb(css).padStart(9)}`);
 console.log(
@@ -97,4 +109,5 @@ for (const teto of TETOS_MIDIA) {
 }
 console.log("");
 
-if (js > TETO_JS || fontes > TETO_FONTES || midiaEstourou) process.exit(1);
+if (initialBytes > TETO_JS || js > TETO_JS || fontes > TETO_FONTES || midiaEstourou)
+  process.exit(1);

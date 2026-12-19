@@ -28,5 +28,10 @@ export default defineConfig(({ isSsrBuild }) => ({
     reportCompressedSize: false,
     // O build SSR só gera server.js: não copia public/ (8,2 MB sem uso).
     copyPublicDir: !isSsrBuild,
+    rolldownOptions: isSsrBuild
+      ? {}
+      : {
+          input: { index: "index.html", measurement: "src/entries/measurement.js" },
+        },
   },
 }));

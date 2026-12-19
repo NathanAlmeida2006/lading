@@ -1,7 +1,14 @@
-/**
- * Contratos compartilhados da instrumentação: só tipos, nenhum código. Moram aqui, e não no pixel nem no alcance,
- * porque os módulos de `src/infra/` não se importam entre si (nem em `import("...")` de JSDoc).
- */
+// Contratos da instrumentação. A lista de posições valida o DOM e define o tipo dos eventos.
+export const CTA_POSITIONS = /** @type {const} */ ([
+  "dobra",
+  "espelho",
+  "mapa",
+  "video",
+  "oferta",
+  "fechamento",
+  "rodape",
+  "doca",
+]);
 
 /**
  * @typedef {"PageView"|"ViewContent"|"InitiateCheckout"|"SecaoAlcancada"} PixelEventName
@@ -9,7 +16,7 @@
  */
 
 /**
- * @typedef {"dobra"|"espelho"|"mapa"|"video"|"oferta"|"fechamento"|"rodape"|"doca"} CtaPosition
+ * @typedef {(typeof CTA_POSITIONS)[number]} CtaPosition
  * Posição do botão de compra na página: vai ao pixel como `posicaoCTA` e ao DOM como `data-posicao`.
  */
 
@@ -53,15 +60,6 @@
  */
 
 /**
- * @typedef PostHogPort A porta do PostHog (eventos de produto e logs).
- * @property {() => void} loadPostHog - Carrega o SDK, uma vez, sem esperar o aviso (persistência em memória); o aceite passa para localStorage+cookie, e a recusa apaga o que ele gravou.
- * @property {(name: Parameters<import("posthog-js").PostHog["capture"]>[0], properties?: Parameters<import("posthog-js").PostHog["capture"]>[1], options?: Parameters<import("posthog-js").PostHog["capture"]>[2]) => void} capture - Envia um evento (anônimo, em memória, sem aceite); `options` vai ao SDK como está.
- * @property {(options: Parameters<import("posthog-js").PostHog["captureLog"]>[0]) => void} captureLog - Envia um log.
- */
-
-/**
  * @typedef {Record<string, {etapa: number, canonico?: boolean}>} ReachById
  * Mapa de alcance das seções: id estável da seção para a etapa canônica e a marca do RF-L31 (`REACH_BY_ID`).
  */
-
-export {};

@@ -1,15 +1,10 @@
 import { useRef } from "react";
 import { CtaButton } from "../components/ui/CtaButton.jsx";
-import { DotField } from "../components/visuals/DotField.jsx";
 import { revealLineMask, reveal, revealInCascade, useMotion } from "../sensory/index.js";
 import { isMotionReduced } from "../sensory/tokens.js";
 import { READY_VALUE_STACK } from "../content/valueStack.js";
 import { CONTENT } from "../content/content.js";
-import { BLOCK, ENVELOPE, MASK } from "../app/ui.js";
-
-const SERRATED_EDGE =
-  "before:absolute before:inset-x-0 before:-top-1.5 before:h-1.5 before:bg-repeat-x before:bg-[length:8px_6px] before:bg-(image:--serrated-edge-dark-top) " +
-  "after:absolute after:inset-x-0 after:-bottom-1.5 after:h-1.5 after:bg-repeat-x after:bg-[length:8px_6px] after:bg-(image:--serrated-edge-dark-bottom)";
+import { BLOCK, ENVELOPE, MASK, SECTION_GAP } from "../app/ui.js";
 
 // Traços 24x24 (estilo Lucide) por id de item; id sem ícone fica sem marca.
 const ICONS = {
@@ -36,7 +31,7 @@ const ICONS = {
 /**
  * A oferta: o que o protocolo entrega, o preço e a garantia. Única ocorrência do preço na página (a âncora `#oferta`).
  * Sem preço "de", sem preço avulso por item e sem relógio de urgência: só o que a compra inclui, a condição de
- * lançamento e o valor real do checkout. Recibo em tema escuro.
+ * lançamento e o valor real do checkout.
  *
  * Os dados vêm de `CONFIG.valueStack` já conferidos por `buildPresentableValueStack`. Sem bloco
  * válido, a seção não existe na página (devolve `null`).
@@ -65,16 +60,15 @@ export function ValueStack() {
     <section
       id="oferta"
       aria-labelledby="oferta-titulo"
-      className={`${BLOCK} isolate border-t-0! pb-16 md:pb-24`}
+      className={`${BLOCK} isolate border-t-0!`}
       ref={root}
     >
-      <DotField variant="estelar" />
       <div className={`${ENVELOPE} relative z-1`}>
-        <div className="max-w-[65ch] min-w-0 mx-auto">
-          <header className="mb-8">
+        <div className={`mx-auto flex min-w-0 max-w-[65ch] flex-col ${SECTION_GAP}`}>
+          <header>
             <h2
               id="oferta-titulo"
-              className={`titulo font-secondary text-h1 uppercase text-center text-balance color-vivid lg:text-display lg:[--text-display:42px] ${MASK}`}
+              className={`titulo font-secondary text-h1 uppercase text-center text-balance color-vivid lg:text-display lg:[--text-display:42px] [&_[data-line]]:pt-[0.12em] ${MASK}`}
               data-revelar
             >
               {header}
@@ -83,10 +77,7 @@ export function ValueStack() {
 
           <ValueStackCard stackData={READY_VALUE_STACK} />
 
-          <div
-            className="chamada flex flex-col items-start lg:items-center gap-6 mt-12"
-            data-revelar
-          >
+          <div className={`chamada flex flex-col items-center ${SECTION_GAP}`} data-revelar>
             <CtaButton position="oferta" label={CONTENT.offer.cta} />
             <Guarantee />
           </div>
@@ -107,7 +98,7 @@ function ValueStackCard({ stackData }) {
   const { items, itemsTitle, currency, connector, offer } = stackData;
   return (
     <article
-      className={`pilha__lista relative my-1.5 p-4 md:p-6 lg:p-8 bg-surface-1 border-x border-line ${SERRATED_EDGE}`}
+      className="pilha__lista relative rounded-dialog border border-line bg-surface-1 p-4 md:p-6 lg:p-8"
       data-revelar
     >
       <h3 className="pb-3 text-center border-b-2 border-accent text-bone font-secondary text-h2 [--text-h2:31.2px] uppercase">
@@ -116,7 +107,7 @@ function ValueStackCard({ stackData }) {
       <ol className="pilha__itens" role="list">
         {items.map((item) => (
           <li
-            className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 py-3.5 text-silver not-first:border-t not-first:border-line"
+            className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 py-3 text-silver not-first:border-t not-first:border-line"
             key={item.id}
             data-revelar
           >
@@ -144,31 +135,34 @@ function ValueStackCard({ stackData }) {
 
       {/* Quase a largura do cartão: a palavra mede ~3,2x o corpo (medido); largura útil = tela menos 66px. */}
       <p
-        className="pilha__conectorw-fit mx-auto py-8 text-center font-secondary font-extrabold uppercase leading-none shine-swept text-[length:min(144px,calc((100vw-66px)/3.4))]"
+        className="pilha__conectorw-fit mx-auto py-6 md:py-8 text-center font-secondary font-extrabold uppercase leading-none shine-swept text-[length:min(144px,calc((100vw-66px)/3.4))]"
         data-revelar
       >
         {connector.label}
       </p>
 
-      <div className="pilha__oferta flex flex-col gap-4 pt-4 border-t border-dashed border-line-strong">
+      <div className="pilha__oferta @container flex flex-col gap-4 pt-4 border-t border-line">
         <dl>
           <dt className="text-silver font-secondary text-overline uppercase text-balance">
             {offer.label}
           </dt>
-          <dd className="mt-2 text-bone-pure font-secondary font-extrabold leading-none tabular-nums wrap-anywhere">
-            <span className="block mb-2 text-silver text-[length:clamp(20px,6vw,32px)]">
-              {offer.installments}x de
+          <dd className="mt-2 flex flex-col items-center gap-2">
+            {/* O preço mede cerca de 3,19em na Big Shoulders; a margem até 3,3em acomoda a sombra animada. */}
+            <span
+              data-price=""
+              className="aberration whitespace-nowrap font-secondary text-[length:calc(100cqi/3.3)] leading-none font-extrabold tabular-nums"
+            >
+              {currency} {offer.price}
             </span>
-            {/* Uma linha só: "R$ 28,55" mede ~3,23x o corpo (medido); a largura útil é a tela menos 66px (envelope e padding do cartão). */}
-            <span className="aberration whitespace-nowrap text-[length:min(150px,calc((100vw-66px)/3.3))]">
-              {currency} {offer.installmentValue}
+            <span className="self-end font-tertiary text-body font-semibold text-bone">
+              à vista
             </span>
           </dd>
-          <dd className="mt-3 text-right text-silver font-tertiary text-body">
-            <span className="block text-[10px]">
-              {currency} {offer.totalInstallments} no cartão
+          <dd className="mt-4 font-tertiary text-caption text-silver">
+            Ou {offer.installments}x de {currency} {offer.installmentValue} no cartão
+            <span className="mt-1 block">
+              Total no cartão: {currency} {offer.totalInstallments}
             </span>
-            ou {currency} {offer.price} à vista
           </dd>
         </dl>
         <p className="flex items-center gap-3 text-bone font-secondary font-extrabold uppercase tracking-wide text-[length:clamp(18px,5.5vw,26px)] before:h-px before:flex-1 before:bg-accent after:h-px after:flex-1 after:bg-accent">
@@ -212,7 +206,7 @@ const SEAL_ICONS = {
 function Guarantee() {
   const { title, text, seals } = CONTENT.offer.guarantee;
   return (
-    <div className="pilha__garantia flex w-full flex-col gap-3 p-5 lg:p-6 bg-surface-1 border border-accent">
+    <div className="pilha__garantia flex w-full flex-col gap-3 rounded-card border border-line bg-surface-1 p-4 md:p-6">
       <div className="flex items-center gap-4">
         <svg
           className="shrink-0 size-8 text-accent"
@@ -232,8 +226,8 @@ function Guarantee() {
           {title}
         </h3>
       </div>
-      <p className="text-silver font-tertiary text-body text-justify hyphens-auto">{text}</p>
-      <ul className="flex flex-col gap-3 mt-1 pt-4 border-t border-line" role="list">
+      <p className="text-silver font-tertiary text-body text-pretty">{text}</p>
+      <ul className="flex flex-col gap-3 pt-3 border-t border-line" role="list">
         {seals.map(({ icon, text: seal }) => (
           <li key={icon} className="flex items-center gap-3 text-bone font-tertiary text-body">
             <svg

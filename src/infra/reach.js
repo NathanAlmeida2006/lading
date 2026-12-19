@@ -9,7 +9,6 @@ import { CONFIG } from "./config.js";
  * @property {(subscriber: () => void) => () => void} subscribeToConsent - Assina as mudanças do consentimento.
  * @property {import("./contracts.js").PixelPort} pixel - A porta do pixel.
  * @property {import("./contracts.js").ClarityPort} clarity - A porta do Clarity.
- * @property {Pick<import("./contracts.js").PostHogPort, "capture">} posthog - A porta do PostHog (só o envio de evento).
  */
 
 /**
@@ -22,22 +21,16 @@ import { CONFIG } from "./config.js";
  * @param {ReachDeps} deps - Dependências da mensuração.
  * @returns {ReachPort} A porta do alcance.
  */
-export function createReach({ subscribeToConsent, pixel, clarity, posthog }) {
+export function createReach({ subscribeToConsent, pixel, clarity }) {
   const { sendEvent } = pixel;
   const sentSections = new Set(); // impressões de seção já enviadas ao Pixel nesta carga de página
-  const postHogSections = new Set(); // `section_reached` já enviado ao PostHog nesta carga (ele não espera o aceite)
-  let isPriceViewSent = false; // o `viu_preco` do Clarity: uma vez por carga, com ou sem o Pixel
+  const seen = new Set();
 
-  /**
-   * O degrau do funil no PostHog: uma vez por seção e por carga, com ou sem aceite (ele mede anônimo e sem cookies).
-   * @param {string} id - O id da seção.
-   * @param {number} stage - A etapa canônica da seção.
-   * @returns {void}
-   */
-  function sendToPostHog(id, stage) {
-    if (postHogSections.has(id)) return;
-    postHogSections.add(id);
-    posthog.capture("section_reached", { section_id: id, stage });
+  /** @param {string} id - Identificador de seção validado no mapa de alcance. */
+  function reportSection(id) {
+    if (seen.has(id) || !clarity.isEligible()) return;
+    seen.add(id);
+    clarity.sendEvent(`viu_${id.replaceAll("-", "_")}`);
   }
 
   /**
@@ -45,7 +38,7 @@ export function createReach({ subscribeToConsent, pixel, clarity, posthog }) {
    * (id -> { etapa, canonico }); RF-L31 lê as canônicas, e a oferta vira `ViewContent`:
    * alcançá-la é o único ponto da página que significa interesse pelo produto.
    *
-   * O observador existe com ou sem aceite: o Clarity e o PostHog medem anônimos desde o início. O Pixel só envia com
+   * O observador existe com ou sem aceite: o Clarity mede sem cookies desde o início. O Pixel só envia com
    * aceite; no aceite o observador é recriado, e a primeira entrega do IntersectionObserver é o estado DAQUELE instante:
    * só conta para o Pixel o que está na tela. O que já passou não é retransmitido, e volta a contar se for revisitado.
    * A impressão só entra em `sentSections` depois de o evento ter saído de fato.
@@ -60,18 +53,18 @@ export function createReach({ subscribeToConsent, pixel, clarity, posthog }) {
       observer?.disconnect();
       observer = undefined;
       // Os scripts já foram sincronizados pelo orquestrador (instrumentation.js), que assina o consentimento antes do alcance.
-      // Pixel, Clarity e PostHog são independentes: cada um envia só o que pode (o Pixel bloqueado não cala os outros dois).
+      if (document.hidden) return;
       observer = new IntersectionObserver(
         (entries) => {
           for (const { isIntersecting, target } of entries) {
             const id = target.id;
-            if (!isIntersecting || !reachById[id]) continue;
-            sendToPostHog(id, reachById[id].etapa);
-            if (id === "oferta" && !isPriceViewSent && clarity.isEligible()) {
-              clarity.sendEvent("viu_preco");
-              isPriceViewSent = true;
-            }
-            if (sentSections.has(id)) continue;
+            if (
+              !isIntersecting ||
+              (!Object.prototype.hasOwnProperty.call(reachById, id) && id !== "espelho")
+            )
+              continue;
+            reportSection(id);
+            if (sentSections.has(id) || !reachById[id]) continue;
             const { etapa: stage, canonico: isCanonical } = reachById[id];
             const base = { secao: id, etapa: stage };
             const isSent =
@@ -94,16 +87,60 @@ export function createReach({ subscribeToConsent, pixel, clarity, posthog }) {
         // a anterior encosta em y=0 sem mostrar nada, e o observador a daria como presente no aceite tardio.
         { rootMargin: "-1px 0px -40% 0px", threshold: 0 },
       );
+      if (clarity.isEligible()) {
+        const mirror = document.getElementById("espelho");
+        if (mirror) observer.observe(mirror);
+      }
       for (const id of Object.keys(reachById)) {
         const target = sentSections.has(id) ? null : document.getElementById(id);
         if (target) observer.observe(target);
       }
     }
 
-    const cancel = subscribeToConsent(synchronize);
-    synchronize();
+    // O alcance da seção não comprova que o valor foi visto. O bloco e o próprio
+    // valor precisam estar visíveis na aba ativa.
+    const offer = document.querySelector(".pilha__oferta");
+    const amount = offer?.querySelector("[data-price]");
+    let isOfferVisible = false;
+    let isAmountVisible = false;
+    const price = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.target === offer) isOfferVisible = entry.isIntersecting;
+          if (entry.target === amount) isAmountVisible = entry.intersectionRatio >= 0.5;
+        }
+        if (
+          !document.hidden &&
+          isOfferVisible &&
+          isAmountVisible &&
+          !seen.has("price") &&
+          clarity.isEligible()
+        ) {
+          seen.add("price");
+          clarity.sendEvent("viu_preco");
+          price.disconnect();
+        }
+      },
+      { threshold: [0, 0.5] },
+    );
+
+    function refresh() {
+      price.disconnect();
+      isAmountVisible = false;
+      isOfferVisible = false;
+      if (!document.hidden && offer && amount && !seen.has("price")) {
+        price.observe(offer);
+        price.observe(amount);
+      }
+      synchronize();
+    }
+    const cancel = subscribeToConsent(refresh);
+    document.addEventListener("visibilitychange", refresh);
+    refresh();
     return () => {
       cancel();
+      document.removeEventListener("visibilitychange", refresh);
+      price.disconnect();
       observer?.disconnect();
       observer = undefined;
     };

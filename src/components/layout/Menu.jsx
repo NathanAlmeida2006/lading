@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { INDEX_SECTION_IDS, SECTIONS_BY_ID } from "../../content/sections.js";
-import { padTwoDigits, ENVELOPE } from "../../app/ui.js";
+import { padTwoDigits, ENVELOPE, PANEL_PADDING } from "../../app/ui.js";
 import { Wordmark } from "../ui/Wordmark.jsx";
 
 /** Link de cada seção na lista do menu em tela cheia. */
@@ -86,7 +86,7 @@ export function Menu() {
       data-lenis-prevent
       inert={isMounted ? !isOpen : undefined}
       style={isMounted ? { clipPath: isOpen ? "inset(0 0 0 0)" : "inset(0 0 100% 0)" } : undefined}
-      className={`fixed inset-0 z-100 flex flex-col py-4 lg:py-8 bg-accent text-void transition-[clip-path] duration-700 ease-(--ease-expo) ${isMounted ? (isOpen ? "" : "pointer-events-none") : "invisible target:visible"}`}
+      className={`fixed inset-0 z-100 flex flex-col ${PANEL_PADDING} bg-accent text-void transition-[clip-path] duration-700 ease-(--ease-expo) ${isMounted ? (isOpen ? "" : "pointer-events-none") : "invisible target:visible"}`}
     >
       {/* Espelha a linha do cabeçalho da dobra (mesmo envelope, wordmark invisível como medida): o X
           cai sobre as três barras em qualquer largura, sem coordenada congelada. */}

@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { CONTENT } from "../content/content.js";
-import { DotField } from "../components/visuals/DotField.jsx";
 import { Label } from "../components/ui/Label.jsx";
 import { Rating } from "../components/ui/Rating.jsx";
-import { BLOCK, ENVELOPE, padTwoDigits } from "../app/ui.js";
+import { BLOCK, ENVELOPE, HEADING_GAP, padTwoDigits, SECTION_GAP } from "../app/ui.js";
 
 const PRINTS = CONTENT.proof.testimonials;
 const RATING = CONTENT.proof.assessment; // `null` sem nota publicável (validation.js): o bloco da nota some
 
 // A pista sangra até a borda do envelope (margem negativa + o mesmo recuo de volta): o primeiro print alinha com o título, e o último
 // que cabe espia pela direita, o que diz "role". `scroll-px` faz o encaixe respeitar esse recuo.
-const TRACK_BLEED =
-  "-mx-4 px-4 scroll-px-4 md:-mx-8 md:px-8 md:scroll-px-8 lg:-mx-12 lg:px-12 lg:scroll-px-12 wide:-mx-16 wide:px-16 wide:scroll-px-16";
+const TRACK_BLEED = "-mx-(--page-gutter) px-(--page-gutter) scroll-px-(--page-gutter)";
 
 /**
  * Uma seta do carrossel: caixa quadrada de 48 px (alvo de toque) com o fio de 1px do site; apagada quando não há mais para onde ir.
@@ -29,7 +27,7 @@ function Arrow({ direction, label, disabled, onClick }) {
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-12 cursor-pointer place-items-center border border-line-strong text-bone transition-colors duration-150 hover:border-bone disabled:cursor-default disabled:opacity-30 disabled:hover:border-line-strong motion-reduce:transition-none"
+      className="grid size-12 cursor-pointer place-items-center rounded-control border border-line-strong text-bone transition-colors duration-150 hover:border-bone disabled:cursor-default disabled:opacity-30 disabled:hover:border-line-strong motion-reduce:transition-none"
     >
       <svg
         viewBox="0 0 24 24"
@@ -124,76 +122,82 @@ export function Proof() {
   return (
     <section
       id="prova-social"
-      className={`${BLOCK} isolate border-t-0! pb-20 md:pb-32`}
+      className={`${BLOCK} isolate`}
       aria-roledescription="carrossel"
-      aria-label={CONTENT.proof.title}
+      aria-label={CONTENT.proof.title.join(" ")}
     >
-      <DotField variant="estelar" />
-      <div className={`${ENVELOPE} relative z-1`}>
-        <header className="mb-10 grid gap-4 border-t border-line-strong pt-6 lg:mb-14">
+      <div className={`${ENVELOPE} relative z-1 flex flex-col ${SECTION_GAP}`}>
+        <header className={`grid ${HEADING_GAP}`}>
           <Label margin="mb-0">{CONTENT.proof.label}</Label>
-          <h2 className="m-0 text-bone font-secondary text-h1 uppercase [--text-h1:40px] md:[--text-h1:51.2px]">
-            {CONTENT.proof.title}
-          </h2>
+          <div className="flex items-center justify-between gap-4 md:gap-6">
+            <h2 className="m-0 min-w-0 text-bone font-secondary text-h1 uppercase [--text-h1:40px] md:[--text-h1:51.2px]">
+              {CONTENT.proof.title[0]}
+              <br />{" "}
+              {CONTENT.proof.title[1]}
+            </h2>
+            {RATING && <Rating note={RATING.note} max={RATING.max} />}
+          </div>
         </header>
 
-        <ol
-          ref={track}
-          tabIndex={0}
-          aria-label="Prints de clientes"
-          className={`flex items-start gap-4 list-none m-0 overflow-x-auto overscroll-x-contain snap-x snap-mandatory motion-safe:scroll-smooth [scrollbar-width:none] md:gap-6 ${TRACK_BLEED}`}
-        >
-          {PRINTS.map(({ src, alt }, i) => (
-            <li
-              key={src ?? i}
-              className="w-[min(64vw,280px)] flex-none snap-start lg:w-80 wide:w-85"
-              aria-roledescription="slide"
-              aria-label={`${i + 1} de ${PRINTS.length}`}
-            >
-              <div className="relative aspect-[540/1144] overflow-clip border border-line-strong bg-surface-1">
-                {src ? (
-                  <img
-                    src={src}
-                    alt={alt}
-                    width="540"
-                    height="1144"
-                    loading="lazy"
-                    decoding="async"
-                    className="size-full object-contain"
-                  />
-                ) : (
-                  <Placeholder index={i} />
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+          <ol
+            ref={track}
+            tabIndex={0}
+            aria-label="Prints de clientes"
+            className={`flex items-start gap-4 list-none m-0 overflow-x-auto overscroll-x-contain snap-x snap-mandatory motion-safe:scroll-smooth [scrollbar-width:none] md:gap-6 ${TRACK_BLEED}`}
+          >
+            {PRINTS.map(({ src, alt }, i) => (
+              <li
+                key={src ?? i}
+                className="w-[min(68vw,260px)] flex-none snap-start lg:w-68"
+                aria-roledescription="slide"
+                aria-label={`${i + 1} de ${PRINTS.length}`}
+              >
+                <div className="relative aspect-[540/1144] overflow-clip rounded-card border border-line bg-surface-1">
+                  {src ? (
+                    <img
+                      src={src}
+                      alt={alt}
+                      width="540"
+                      height="1144"
+                      loading="lazy"
+                      decoding="async"
+                      className="size-full object-contain"
+                    />
+                  ) : (
+                    <Placeholder index={i} />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
 
-        <div className="mt-8 flex items-center gap-6 lg:mt-10">
-          <div className="relative h-[3px] flex-1 overflow-clip bg-line-strong" aria-hidden="true">
-            <span
-              className={`absolute inset-0 origin-left bg-accent ${view.size < 1 ? "" : "invisible"}`}
-              style={{ transform: `translateX(${view.start * 100}%) scaleX(${view.size})` }}
-            />
-          </div>
-          <div className="flex gap-2">
-            <Arrow
-              direction={-1}
-              label="Print anterior"
-              disabled={isAtStart}
-              onClick={() => page(-1)}
-            />
-            <Arrow direction={1} label="Próximo print" disabled={isAtEnd} onClick={() => page(1)} />
+          <div className="flex items-center gap-4 md:gap-6">
+            <div
+              className="relative h-[3px] flex-1 overflow-clip rounded-full bg-line-strong"
+              aria-hidden="true"
+            >
+              <span
+                className={`absolute inset-0 origin-left bg-accent ${view.size < 1 ? "" : "invisible"}`}
+                style={{ transform: `translateX(${view.start * 100}%) scaleX(${view.size})` }}
+              />
+            </div>
+            <div className="flex gap-2">
+              <Arrow
+                direction={-1}
+                label="Print anterior"
+                disabled={isAtStart}
+                onClick={() => page(-1)}
+              />
+              <Arrow
+                direction={1}
+                label="Próximo print"
+                disabled={isAtEnd}
+                onClick={() => page(1)}
+              />
+            </div>
           </div>
         </div>
-
-        {RATING && (
-          <Rating
-            note={RATING.note}
-            max={RATING.max}
-            className="mt-12 lg:mt-16"
-          />
-        )}
       </div>
     </section>
   );

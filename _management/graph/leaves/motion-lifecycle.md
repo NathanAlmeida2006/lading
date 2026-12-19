@@ -1,8 +1,8 @@
 ---
 id: motion-lifecycle
 type: leaf
-verified: 2026-12-02
-updated: 2026-12-02
+verified: 2026-12-19
+updated: 2026-12-19
 ---
 
 # Motion lifecycle
@@ -10,6 +10,8 @@ updated: 2026-12-02
 ## Summary
 
 `useMotion` wraps optional section effects in a cleanup scope and reruns them when the motion preference changes. Effects execute only while the document allows JavaScript movement. Choreography calls share a deferred import, register cancellation in the current scope, and undo a late result if the scope was disposed.
+
+The shared loader waits until a `[data-revelar]` target enters the viewport plus a 160 px vertical margin. With no targets, it proceeds immediately. An eligible CTA pulse can start the import early without delaying navigation.
 
 The pause module owns a separate visitor-selected flag outside React, exposes subscriptions, and mirrors the flag to a document attribute for CSS. Reduced-motion helpers and the pause button supply the controls consumed by individual animation systems.
 

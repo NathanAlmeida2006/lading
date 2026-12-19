@@ -43,13 +43,6 @@ test("LegalFooter: o footer id=rodape-legal carrega data-oculta-doca", () => {
   );
 });
 
-test("Closing: o CtaButton da posicao fechamento tem a prop shouldHideDock na tag", () => {
-  assert.match(
-    tagAbertura(ler("sections/Closing.jsx"), "CtaButton", 'position="fechamento"'),
-    /\sshouldHideDock\b/,
-  );
-});
-
 test("App: so uma ValueStack (a #oferta, unica ocorrencia do preco) e a doca nao a esconde", () => {
   const pilhas = [...ler("app/App.jsx").matchAll(/<ValueStack\b[^>]*>/g)].map((m) => m[0]);
   assert.equal(pilhas.length, 1, "esperava uma ValueStack");

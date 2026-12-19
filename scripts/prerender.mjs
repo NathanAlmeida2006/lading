@@ -248,33 +248,23 @@ if (/<\/style/i.test(css)) {
 }
 saida = saida.replace(ligacao[0], () => `<style>${css}</style>`);
 
-// Origens do PostHog: a de ingestão e, no host da nuvem (`us.i.posthog.com`), a de assets, de onde vem o `array.js`.
-// Entram no preconnect (logo abaixo) e na CSP (no fim).
-const posthogHost = process.env.VITE_POSTHOG_HOST;
-const posthogOrigins = new Set();
-if (posthogHost) {
-  const posthogUrl = new URL(posthogHost);
-  posthogOrigins.add(posthogUrl.origin);
-  if (/^[^.]+\.i\./.test(posthogUrl.hostname)) {
-    const assetsUrl = new URL(posthogUrl);
-    assetsUrl.hostname = assetsUrl.hostname.replace(/^([^.]+)\.i\./, "$1-assets.i.");
-    posthogOrigins.add(assetsUrl.origin);
-  }
-}
-
-// Preconnect logo depois do charset: os scripts dos rastreadores só são pedidos quando o pacote roda, e o DNS e o TLS dos
-// hosts deles já ficam prontos. `crossorigin` no PostHog porque o script e a ingestão dele vão em modo CORS; o Clarity
-// (`www.clarity.ms`, fixo em src/infra/clarity.js, e o id dele é obrigatório acima) pede o script sem CORS.
-const preconnects = [
-  ...[...posthogOrigins].map((origem) => `<link rel="preconnect" href="${origem}" crossorigin />`),
-  '<link rel="preconnect" href="https://www.clarity.ms" />',
-].join("");
+// O módulo pequeno compartilha a instrumentação com o cliente, sem esperar a hidratação.
+const earlyScript = saida.match(
+  /<link rel="modulepreload"[^>]*href="(\/assets\/measurement-[^"]+\.js)"[^>]*>/,
+);
+if (!earlyScript) throw new Error("Missing early measurement entry");
+saida = saida.replace(earlyScript[0], "");
+const earlyHead =
+  '<link rel="preconnect" href="https://www.clarity.ms" />' +
+  '<script type="module" async src="' +
+  earlyScript[1] +
+  '"></script>';
 const charset = saida.match(/<meta charset[^>]*>/i);
 if (!charset) {
   console.error("prerender  <meta charset> nao encontrado em index.html");
   process.exit(1);
 }
-saida = saida.replace(charset[0], (meta) => `${meta}${preconnects}`);
+saida = saida.replace(charset[0], (meta) => `${meta}${earlyHead}`);
 
 await writeFile(molde, saida, "utf8");
 
@@ -305,15 +295,6 @@ if (falhasCsp.length) {
     `${falhasCsp.join("\n")}\nprerender  script inline sem hash em public/_headers. Atualize o sha256 em script-src (E1.1) e rode o build de novo.`,
   );
   process.exit(1);
-}
-
-if (posthogOrigins.size) {
-  const origens = [...posthogOrigins].join(" ");
-  const caminhoCabecalhos = join(raiz, "dist", "_headers");
-  let cabecalhos = await readFile(caminhoCabecalhos, "utf8");
-  cabecalhos = cabecalhos.replace(/(script-src[^;]*)(;)/, `$1 ${origens}$2`);
-  cabecalhos = cabecalhos.replace(/(connect-src[^;]*)(;)/, `$1 ${origens}$2`);
-  await writeFile(caminhoCabecalhos, cabecalhos, "utf8");
 }
 
 console.log("prerender  index.html com a pagina dentro; chunks tardios sem modulepreload");

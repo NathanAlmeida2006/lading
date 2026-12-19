@@ -104,9 +104,9 @@
       <dl class="data">
         <dt>Dado</dt>
         <dd>
-          O Microsoft Clarity grava como você usa a página (cliques, rolagem, movimento do mouse e uma reprodução da visita),
-          e o PostHog conta visitas, saídas, as seções da página que chegaram à tela e cliques de funil, como o clique no botão de compra. Antes de você responder, e
-          se você recusar, os dois funcionam sem cookies e sem identificador guardado no aparelho. Recebem também endereço IP
+          O Microsoft Clarity registra cliques, rolagem, movimento do mouse e uma reprodução da visita.
+          Ele mede as seções vistas, a visualização do preço e os cliques na demonstração e na compra.
+          Enquanto você não aceitar, ele não cria cookies de análise e a página apaga identificadores antigos do Clarity, se houver. Recebe também endereço IP
           aproximado, navegador, aparelho e a identificação do anúncio de onde você veio. Não há formulário nesta página.
         </dd>
         <dt>Para quê</dt>
@@ -119,7 +119,7 @@
       <dl class="data">
         <dt>Dado</dt>
         <dd>
-          O Pixel da Meta é carregado e recebe eventos: visita à página, chegada a cada seção, chegada à oferta e clique no
+          O Pixel da Meta é carregado e recebe eventos: visita à página, chegada a seções selecionadas, chegada à oferta e clique no
           botão de compra (neste, a posição do botão e o nome da campanha). A Meta também coleta pelo pixel dados como
           endereço IP, navegador e identificadores em cookies dela.
         </dd>
@@ -134,7 +134,7 @@
       <dl class="data">
         <dt>Dado</dt>
         <dd>
-          O Microsoft Clarity e o PostHog passam a usar cookies e armazenamento no aparelho, o que permite reconhecer a mesma
+          O Microsoft Clarity passa a usar cookies de análise no aparelho, o que permite reconhecer a mesma
           visita entre uma página e outra e em visitas seguintes. Nada do que você digita em outro site é gravado.
         </dd>
         <dt>Para quê</dt>
@@ -143,7 +143,7 @@
         <dd>Consentimento (art. 7º, I). Você pode revogar quando quiser.</dd>
       </dl>
       <p>
-        Se você recusar, o script da Meta não é carregado e nada é enviado a ela, e o Clarity e o PostHog seguem só com a medição anônima da seção 2.2. O evento de compra, quando existe, é
+        O Pixel da Meta só é carregado após o aceite. Sem ele, o Clarity segue com a medição da seção 2.2. Ao reabrir a escolha, revogamos a permissão do Pixel e removemos os cookies de análise e marketing da página. O evento de compra, quando existe, é
         enviado pela Hotmart, e não por esta página.
       </p>
 
@@ -223,14 +223,13 @@
         <li><strong>Serviço de envio de e-mail:</strong> recebe o seu e-mail para enviar o link de acesso. Atua como operador, em nosso nome.</li>
         <li><strong>Meta:</strong> recebe os eventos do pixel, e só se você aceitar o aviso de cookies.</li>
         <li><strong>Microsoft (Clarity):</strong> recebe a gravação anônima da sua visita, sem cookies; os cookies dele só se você aceitar o aviso de cookies.</li>
-        <li><strong>PostHog:</strong> recebe dados anônimos de uso da página (como cliques, páginas vistas e erros), sem cookies; os cookies e o armazenamento dele só se você aceitar o aviso de cookies.</li>
         <li><strong>Autoridades:</strong> quando uma lei ou uma ordem judicial exigir.</li>
       </ul>
       <p>Não vendemos nem alugamos dados pessoais.</p>
 
       <h2 id="exterior"><span>4</span>Transferência internacional</h2>
       <p>
-        A Meta, a Microsoft, a PostHog, a Cloudflare e o serviço de e-mail podem tratar dados fora do Brasil. Quando isso acontece, a transferência
+        A Meta, a Microsoft, a Cloudflare e o serviço de e-mail podem tratar dados fora do Brasil. Quando isso acontece, a transferência
         segue uma das hipóteses do art. 33 da LGPD.
       </p>
 
@@ -239,8 +238,7 @@
         <li><strong>Resposta ao aviso de cookies</strong> (armazenamento local do navegador): fica no aparelho entre as visitas. Para mudar a resposta, use “Gerenciar cookies”, no rodapé da página: o aviso volta. Apagar os dados do site no navegador também a remove.</li>
         <li><strong>Parâmetros de campanha</strong> (armazenamento da sessão): somem quando você fecha a aba.</li>
         <li><strong>Cookies da Meta</strong>, só se você aceitar: a duração é definida pela Meta.</li>
-        <li><strong>Cookies do Clarity</strong>, só se você aceitar (sem resposta ou com recusa, ele não grava cookie): a duração é definida pela Microsoft.</li>
-        <li><strong>Cookies e armazenamento do PostHog</strong>, só se você aceitar (sem resposta ou com recusa, ele guarda tudo só na memória da aba): a duração é definida pela PostHog.</li>
+        <li><strong>Cookies do Clarity</strong> (<code>_clck</code> e <code>_clsk</code>): só com seu aceite, inclusive se você já aceitou em uma visita anterior. A Microsoft define a duração. O armazenamento para anúncios da Microsoft permanece desativado.</li>
         <li><strong>Cookie de sessão do app</strong>, necessário para entrar: renovado todo dia e inacessível a scripts da página.</li>
         <li><strong>Armazenamento do app no aparelho:</strong> seus registros, suas fotos e uma cópia do app para abrir sem internet. Ficam até você apagar pelo app ou limpar os dados do navegador.</li>
       </ul>

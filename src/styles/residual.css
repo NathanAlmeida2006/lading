@@ -4,14 +4,13 @@
    Tudo o mais vive em classes utilitárias nos .jsx. Aqui ficam só três tipos de
    coisa, que o Tailwind não expressa em classe:
 
-     1. Custom properties com um SVG ou uma curva dentro (serrilha, grão, expo).
+     1. Custom properties com um SVG ou uma curva dentro (grão, expo).
      2. Regras globais de base: o foco, a seleção e a pausa.
      3. Keyframes: as pontas soltas, a cortina de introdução e a entrada do herói.
    ========================================================================== */
 
 /* ---- 0. Custom properties -------------------------------------------------
    --ease-expo: a curva de movimento de layout (a mesma do Lenis).
-   --serrated-edge-*: os dentes do recibo.
    --grain: a textura. */
 :root {
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -30,15 +29,26 @@ html:has(body.com-doca) {
   scroll-padding-bottom: calc(var(--dock-height, var(--space-9)) + var(--space-3));
 }
 
-/* ---- 0b. Serrilha do recibo ------------------------------------------------
-   Dente de 4px, altura 6px (micro-registro do §7). É `background-image`, e NÃO
-   `mask`: a máscara promove o recibo a camada composta, o texto de tudo o que vem
-   depois perde o antialiasing por subpixel e fica cinza. A cor do papel (o
-   `--surface-1` do Sigilo, #121215) vai escrita dentro do SVG porque um SVG
-   embutido não enxerga custom property. */
-:root {
-  --serrated-edge-dark-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6'%3E%3Cpath d='M0 6 L4 0 L8 6 Z' fill='%23121215'/%3E%3C/svg%3E");
-  --serrated-edge-dark-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6'%3E%3Cpath d='M0 0 L4 6 L8 0 Z' fill='%23121215'/%3E%3C/svg%3E");
+/* Reserva real do aviso na dobra. Em telas rasas a seta já fica oculta. */
+html.consent-open {
+  scroll-padding-bottom: var(--consent-height);
+}
+.consent-open #inicio {
+  padding-bottom: calc(var(--consent-height) + var(--panel-padding));
+}
+.consent-open #inicio h1 {
+  font-size: min(var(--text-display-xxl), 21vh);
+}
+@media (max-height: 740px) {
+  .consent-open #inicio .painel__corpo {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+}
+@media (max-height: 620px) {
+  .consent-open #inicio h1 {
+    font-size: min(var(--text-display-xxl), 11vh);
+  }
 }
 
 /* ---- 1. Textura de grão -------------------------------------------------
@@ -276,14 +286,8 @@ html:has(body.com-doca) {
   }
 }
 
-/* ---- 5b. O anel do play ----------------------------------------------------
-   Um anel que sai do botão e some, devagar. Ornamento: parado (e invisível) sob movimento reduzido. */
+/* ---- 5b. Os takes da prévia ---------------------------------------------- */
 @theme {
-  --animate-ring: ring 2.8s ease-out infinite;
-  /* A barra de progresso do vídeo: a duração (VIDEO_MS) vai inline. */
-  --animate-progress: progress 1s linear both;
-  /* O corte do vídeo: um círculo que nasce no centro e cobre a seção (75% = a meia diagonal, com folga). */
-  /* Os takes finais do vídeo (sections/video/Takes.jsx). */
   --animate-sign: sign 320ms var(--ease-expo) both; /* uma anilha cai na barra */
   --animate-tick: tick 280ms var(--ease-expo) both;
   --animate-grow: grow 1000ms var(--ease-expo) both;
@@ -294,50 +298,11 @@ html:has(body.com-doca) {
   --animate-glitch-a: glitch-a 130ms steps(4) both;
   --animate-glitch-b: glitch-b 130ms steps(4) both;
   --animate-beat: beat 260ms var(--ease-expo) both; /* a logo a cada quadro */
-  --animate-cut: cut 450ms var(--ease-expo) both;
-  /* O triângulo do play vira um L enorme (Big Shoulders): 6 pontos nos dois, e o clip-path interpola ponto a ponto. */
-  --animate-letter: letter 800ms var(--ease-expo) 1500ms both;
-  --animate-ithium-letter: ithium 380ms var(--ease-expo) both; /* uma letter do "ithium"; o atraso de cada uma vai inline */
-  /* A onda que sai do play ao clique. */
-  --animate-wave: wave 750ms var(--ease-expo) both;
   --animate-rise: rise 600ms var(--ease-expo) both; /* o aviso de cookies rise da base */
 
-  /* `--u` (definida no botão) é a unidade do conjunto: o menor entre 1% da altura e 1,7% da largura da tela. */
-  @keyframes letter {
-    from {
-      width: 50%;
-      height: 50%;
-      clip-path: polygon(35% 17%, 62% 33.5%, 89% 50%, 62% 66.5%, 35% 83%, 35% 50%);
-    }
-    to {
-      width: calc(30 * var(--u));
-      height: calc(62 * var(--u));
-      clip-path: polygon(0 0, 38% 0, 38% 85%, 100% 85%, 100% 100%, 0 100%);
-    }
-  }
   @keyframes rise {
     from {
       transform: translateY(100%);
-    }
-  }
-  @keyframes wave {
-    from {
-      transform: scale(1);
-      opacity: 0.8;
-    }
-    to {
-      transform: scale(2.6);
-      opacity: 0;
-    }
-  }
-  @keyframes ithium {
-    from {
-      opacity: 0;
-      clip-path: inset(0 0 100% 0);
-    }
-    to {
-      opacity: 1;
-      clip-path: inset(0);
     }
   }
   @keyframes sign {
@@ -409,32 +374,6 @@ html:has(body.com-doca) {
   @keyframes beat {
     from {
       transform: scale(1.06);
-    }
-  }
-  @keyframes cut {
-    from {
-      clip-path: circle(0% at 50% 50%);
-    }
-    to {
-      clip-path: circle(75% at 50% 50%);
-    }
-  }
-  @keyframes progress {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
-  @keyframes ring {
-    0% {
-      transform: scale(1);
-      opacity: 0.5;
-    }
-    100% {
-      transform: scale(1.35);
-      opacity: 0;
     }
   }
 }
