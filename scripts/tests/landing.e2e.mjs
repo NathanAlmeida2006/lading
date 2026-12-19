@@ -12,7 +12,6 @@ const local = (path) => readFile(new URL(path, ROOT));
 const TYPES = { js: "text/javascript", css: "text/css", woff2: "font/woff2" };
 const HOSTS =
   /^(lithium\.app\.br|([a-z0-9-]+\.)?clarity\.ms|connect\.facebook\.net|www\.facebook\.com|c\.bing\.com|pay\.hotmart\.com|demo\.lithium\.app\.br)$/;
-const CTA = '#inicio a[href="#oferta"]';
 const CHECKOUT = '#oferta a[data-posicao="oferta"]';
 const ROLL = "#inicio .painel__rodape a";
 let browser;
@@ -454,7 +453,7 @@ const MOVING = { consent: false, holdSdk: true, reducedMotion: "no-preference" }
 const isDemoRequested = (v) => v.state.requests.some((u) => u.hostname === "demo.lithium.app.br");
 
 test("demo: loads only when #app is reached, on the workout log", async (t) => {
-  const v = await visit(t, MOVING);
+  const v = await visit(t, { ...MOVING, viewport: { width: 390, height: 240 } });
   assert.equal(await v.page.locator("#app iframe").count(), 0);
   assert.equal(isDemoRequested(v), false);
   const demo = await openDemo(v);
@@ -589,9 +588,10 @@ for (const size of [
     await frames(page);
     const roll = page.locator(ROLL);
     assert.equal(await roll.isVisible(), height > 620, "scroll link visibility");
-    for (const selector of height > 620 ? [CTA, ROLL] : [CTA]) {
-      const m = await measure(page, selector);
-      const detail = `${selector} ${JSON.stringify(m)}`;
+    assert.equal(await page.getByRole("link", { name: "Conhecer o Lithium" }).count(), 0);
+    if (height > 620) {
+      const m = await measure(page, ROLL);
+      const detail = JSON.stringify(m);
       assert.ok(m.isHit, `center not hit: ${detail}`);
       assert.ok(m.width >= 44 && m.height >= 44, `target under 44px: ${detail}`);
       assert.equal(m.overlap, 0, `overlaps banner: ${detail}`);

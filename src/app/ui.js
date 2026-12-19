@@ -45,8 +45,8 @@ export const PANEL_PADDING =
   "py-(--panel-padding) [--panel-padding:var(--space-4)] md:[--panel-padding:var(--space-5)] " +
   "lg:[--panel-padding:var(--space-6)] tela-rasa:[--panel-padding:var(--space-3)]";
 
-/** A dobra ocupa ao menos a altura útil da tela, inclusive com a barra móvel do navegador. */
-export const PANEL = `relative flex min-h-svh flex-col gap-4 md:gap-6 tela-rasa:gap-3 bg-void text-bone overflow-clip ${PANEL_PADDING}`;
+/** A dobra usa a altura útil da janela, inclusive com a barra móvel do navegador. */
+export const PANEL = `relative flex min-h-[65svh] flex-col gap-4 md:gap-5 tela-rasa:gap-3 bg-void text-bone overflow-clip ${PANEL_PADDING}`;
 
 export const RAW_NUMBERS =
   "flex flex-wrap justify-end gap-x-4 gap-y-2 text-right font-tertiary text-mono-reg tabular-nums";

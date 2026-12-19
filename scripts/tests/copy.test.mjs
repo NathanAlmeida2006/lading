@@ -18,11 +18,8 @@ test("os textos de venda trazem o preco e a garantia da config", () => {
   });
 });
 
-test("dobra e espelho tem CTAs proprios", () => {
-  assert.deepEqual(
-    [CONTENT.fold.cta, CONTENT.mirror.cta],
-    ["Conhecer o Lithium", "Quero meu protocolo de 12 semanas"],
-  );
+test("espelho tem CTA proprio", () => {
+  assert.equal(CONTENT.mirror.cta, "Quero meu protocolo de 12 semanas");
 });
 
 test("a copy nao carrega preco riscado, 'de/por' nem cronometro", () => {

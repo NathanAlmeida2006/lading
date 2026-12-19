@@ -1,4 +1,3 @@
-import { CtaButton } from "../components/ui/CtaButton.jsx";
 import { Thread } from "../components/ui/Thread.jsx";
 import { CoverBackground } from "../components/visuals/CoverBackground.jsx";
 import { Menu } from "../components/layout/Menu.jsx";
@@ -19,14 +18,12 @@ import {
 const ENTER_CLASS = "animate-reveal motion-reduce:animate-none";
 
 /**
- * A dobra, em painel de tela cheia.A headline e tipografia como arquitetura: duas linhas
+ * A dobra deixa parte da próxima seção visível quando há espaço. A headline tem duas linhas
  * compostas à mão, encostando nas bordas do container, a segunda só em contorno de fio.
  * A linha “NADA MUDA?” mede cerca de 4,64em com o espaçamento. O tamanho segue a largura
  * da coluna, com 2px de folga para o contorno.
  *
- * `min-h-svh` e não `vh`: no celular a barra do navegador entra e sai, e `vh` mede a
- * viewport grande - o botão cairia para fora da tela justamente em quem chega pelo anúncio
- * (RF-L09). A entrada é toda CSS (styles/residual.css, seção 7), sem esperar o pacote de
+ * O conteúdo pode ampliar a altura em telas baixas. A entrada é toda CSS, sem esperar o pacote de
  * JavaScript, para o LCP (RNF-L01) não depender da hidratação.
  * @param {object} props - Sem props.
  * @returns {JSX.Element} A seção da dobra.
@@ -51,11 +48,11 @@ export function Fold() {
       </div>
 
       <div
-        className={`${ENVELOPE} relative z-1 flex flex-1 flex-col items-start justify-center gap-2 pt-3 tela-rasa:gap-1 tela-rasa:pt-1`}
+        className={`${ENVELOPE} relative z-1 flex flex-1 flex-col items-start justify-center gap-4 tela-rasa:gap-2`}
       >
-        <div className="@container flex w-full flex-col gap-3 md:gap-4 tela-rasa:gap-2">
+        <div className="@container flex w-full flex-col gap-4 tela-rasa:gap-3">
           <Thread delay={260} />
-          <h1 className="painel__titulo flex flex-col gap-[0.05em] w-full whitespace-nowrap text-bone font-secondary text-display-xxl [--text-display-xxl:min(calc((100vw-32px)/5),137px)] md:[--text-display-xxl:134px] lg:[--text-display-xxl:min(calc((100vw-96px)/5),212px)] wide:[--text-display-xxl:274px] supports-[width:1cqi]:[--text-display-xxl:calc((100cqi-2px)/4.66)]! uppercase tabular-nums">
+          <h1 className="painel__titulo flex flex-col gap-[0.05em] w-full whitespace-nowrap text-bone font-secondary text-display-xxl [--text-display-xxl:min(calc((100vw-32px)/5),137px)] md:[--text-display-xxl:134px] lg:[--text-display-xxl:min(calc((100vw-96px)/5),212px)] wide:[--text-display-xxl:274px] supports-[width:1cqi]:[--text-display-xxl:calc((100cqi-2px)/4.66)]! [font-size:min(var(--text-display-xxl),15svh)] uppercase tabular-nums">
             <span className={LINE}>
               <span
                 className={`linha__texto block ${LAYER} animate-raise motion-reduce:animate-none`}
@@ -75,16 +72,10 @@ export function Fold() {
         </div>
 
         <p
-          className={`painel__corpo mt-3 max-w-prose text-silver font-tertiary text-[length:1.125rem] leading-[1.65] tela-rasa:mt-2 ${ENTER_CLASS}`}
+          className={`painel__corpo max-w-prose text-silver font-tertiary text-[length:1.125rem] leading-[1.55] tela-rasa:leading-[1.4] ${ENTER_CLASS}`}
         >
           {CONTENT.fold.subheadline.text}
         </p>
-      </div>
-
-      <div
-        className={`${ENVELOPE} painel__acao relative z-1 shrink-0 ${ENTER_CLASS} [--delay:80ms]`}
-      >
-        <CtaButton position="dobra" label={CONTENT.fold.cta} href="#oferta" />
       </div>
 
       <div

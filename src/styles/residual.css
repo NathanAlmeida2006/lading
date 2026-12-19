@@ -16,10 +16,10 @@
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Reserva para navegador sem `svh`: onde há suporte, vence o `min-h-svh` do painel (ui.js). */
+/* Reserva para navegador sem `svh`: onde há suporte, vence o `min-h-[65svh]` do painel (ui.js). */
 @layer components {
   .panel-cover {
-    min-height: 100vh;
+    min-height: 65vh;
   }
 }
 
@@ -29,26 +29,8 @@ html:has(body.com-doca) {
   scroll-padding-bottom: calc(var(--dock-height, var(--space-9)) + var(--space-3));
 }
 
-/* Reserva real do aviso na dobra. Em telas rasas a seta já fica oculta. */
 html.consent-open {
   scroll-padding-bottom: var(--consent-height);
-}
-.consent-open #inicio {
-  padding-bottom: calc(var(--consent-height) + var(--panel-padding));
-}
-.consent-open #inicio h1 {
-  font-size: min(var(--text-display-xxl), 21vh);
-}
-@media (max-height: 740px) {
-  .consent-open #inicio .painel__corpo {
-    font-size: 1rem;
-    line-height: 1.4;
-  }
-}
-@media (max-height: 620px) {
-  .consent-open #inicio h1 {
-    font-size: min(var(--text-display-xxl), 11vh);
-  }
 }
 
 /* ---- 1. Textura de grão -------------------------------------------------

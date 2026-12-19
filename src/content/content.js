@@ -40,7 +40,7 @@ import { formatReais } from "./valueStack.js";
 
 /**
  * @typedef Content O texto público das seções.
- * @property {{label: string, cta: string, highlights: {valor: number|null, label: string}[], headline: {lines: string[]}, promise: {text: string}, subheadline: {text: string}}} fold - `promise` alimenta o take 1 do vídeo.
+ * @property {{label: string, highlights: {valor: number|null, label: string}[], headline: {lines: string[]}, promise: {text: string}, subheadline: {text: string}}} fold - `promise` alimenta o take 1 do vídeo.
  * @property {{weeks: number, requiredSessions: number, optionalSessions: number}} mechanism
  * @property {{label: string}} intro
  * @property {{text: string, cta: string}} dock
@@ -88,7 +88,6 @@ export const CONTENT = {
     subheadline: {
       text: "Organize seu treino, dieta e sono com um método de 12 semanas feito pra quem treina natural.",
     },
-    cta: "Conhecer o Lithium",
     // Duas frases curtas na barra da base da dobra: o número em destaque e o que ele conta.
     highlights: [
       { valor: 3, label: "protocolos" },
