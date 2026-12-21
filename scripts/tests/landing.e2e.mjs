@@ -453,8 +453,9 @@ const PREVIEW = "/workout-preview/index.html#/anotar/treino";
 
 async function openWorkout(page) {
   await scrollTo(page, PHONE, "center");
-  await page.locator(FRAME).waitFor({ state: "visible" });
-  return page.frameLocator(FRAME);
+  const workout = page.frameLocator(FRAME);
+  await workout.getByRole("heading", { name: "Treino A", exact: true }).waitFor();
+  return workout;
 }
 
 test("the original workout cycle runs using only the landing origin", async (t) => {
@@ -507,23 +508,22 @@ test("the wheel over the workout animation scrolls the landing", async (t) => {
   assert.notEqual(await v.page.evaluate(() => document.activeElement.tagName), "IFRAME");
 });
 
-test("reduced motion and the pause button keep the static Treino A screen", async (t) => {
+test("reduced motion and the pause button show the actual workout without playback", async (t) => {
   const reduced = await visit(t, { ...MOVING, reducedMotion: "reduce" });
-  await scrollTo(reduced.page, PHONE, "center");
-  await reduced.page
-    .locator(PHONE)
-    .getByText("Treino A", { exact: true })
-    .waitFor({ state: "attached" });
-  assert.equal(await reduced.page.locator(FRAME).count(), 0);
+  const still = await openWorkout(reduced.page);
+  await still.getByRole("heading", { name: "Treino A", exact: true }).waitFor();
+  assert.equal(await still.locator(".autopilot-finger").count(), 0);
 
   const v = await visit(t, MOVING);
-  await openWorkout(v.page);
-  const frame = v.page.locator(FRAME);
+  let workout = await openWorkout(v.page);
+  await workout.locator(".autopilot-finger").waitFor();
   const pause = (name) => v.page.getByRole("button", { name }).evaluate((node) => node.click());
   await pause("Pausar animações");
-  await frame.waitFor({ state: "detached" });
+  workout = await openWorkout(v.page);
+  await workout.getByRole("heading", { name: "Treino A", exact: true }).waitFor();
+  assert.equal(await workout.locator(".autopilot-finger").count(), 0);
   await pause("Retomar animações");
-  await frame.waitFor({ state: "visible" });
+  await workout.locator(".autopilot-finger").waitFor();
 });
 
 for (const width of [320, 390, 1440]) {

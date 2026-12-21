@@ -12,26 +12,25 @@ const PREVIEW_URL = "/workout-preview/index.html#/anotar/treino";
 
 const serverSnapshot = () => false;
 
+/** @param {HTMLIFrameElement|null} frame */
+function startPreview(frame) {
+  frame?.contentWindow?.postMessage("lithium-workout-preview-init", window.location.origin);
+}
+
 /**
  * A ficha e o piloto originais são arquivos estáticos da landing, em `public/workout-preview`.
  * O quadro mantém os estilos e a rolagem interna da ficha separados da página.
- * @returns {JSX.Element} O quadro, invisível até a demo avisar que está pronta.
+ * @param {{canPlay: boolean}} props - Liga apenas o roteiro, que roda dentro da ficha.
+ * @returns {JSX.Element} A ficha original no quadro.
  */
-function DemoAnimation() {
+function DemoAnimation({ canPlay }) {
   const frame = useRef(null);
-  const [isReady, setIsReady] = useState(false);
   const [scale, setScale] = useState(1);
 
   useEffect(() => {
-    const handleMessage = (event) => {
-      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow)
-        return;
-      if (event.data === "lithium-workout-preview-ready") setIsReady(true);
-      if (event.data === "lithium-workout-preview-stopped") setIsReady(false);
-    };
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, []);
+    // O documento pode ter carregado antes da hidratação da landing.
+    if (canPlay) startPreview(frame.current);
+  }, [canPlay]);
 
   useEffect(() => {
     const observer = new ResizeObserver(([{ contentRect }]) =>
@@ -45,17 +44,15 @@ function DemoAnimation() {
     <iframe
       ref={frame}
       src={PREVIEW_URL}
-      onLoad={() =>
-        frame.current?.contentWindow?.postMessage(
-          "lithium-workout-preview-init",
-          window.location.origin,
-        )
-      }
+      loading="lazy"
+      onLoad={(event) => {
+        if (canPlay) startPreview(event.currentTarget);
+      }}
       title="Animação do Treino A"
       aria-hidden="true"
       tabIndex={-1}
       inert
-      className={`pointer-events-none absolute top-0 left-0 origin-top-left border-0 ${isReady ? "" : "invisible"}`}
+      className="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
       style={{
         width: PHONE_WIDTH,
         height: `${100 / scale}%`,
@@ -66,19 +63,19 @@ function DemoAnimation() {
 }
 
 /**
- * O app por dentro: um celular em que o Treino A vai sendo registrado. A demo só carrega quando a seção aparece, e não
- * carrega para quem pede menos movimento ou pausa as animações.
+ * O app por dentro: a ficha fica visível mesmo com a reprodução pausada.
  * @returns {JSX.Element} A seção do app, sem texto visível.
  */
 export function AppShowcase() {
   const root = useRef(null);
-  const { isSeen, isInView } = useStoppable(root);
+  const { isInView } = useStoppable(root);
   const isPausedNow = useSyncExternalStore(subscribeToPause, isPaused, serverSnapshot);
   const isReduced = useSyncExternalStore(
     subscribeToMotionPreference,
     isMotionReduced,
     serverSnapshot,
   );
+  const canPlay = !isPausedNow && !isReduced;
 
   return (
     <section ref={root} id="app" className={`${BLOCK} isolate`} aria-labelledby="demo-title">
@@ -94,13 +91,7 @@ export function AppShowcase() {
           className="mx-auto w-[calc(100%-var(--space-7))] max-w-102 rounded-[36px] border border-line-strong bg-surface-1 p-2 shadow-2xl"
         >
           <div className="relative aspect-[390/844] max-h-[75svh] w-full overflow-hidden rounded-[28px] bg-void">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 grid place-items-center font-secondary text-h1 text-bone"
-            >
-              Treino A
-            </div>
-            {isSeen && !isPausedNow && !isReduced && <DemoAnimation />}
+            <DemoAnimation key={canPlay ? "playing" : "still"} canPlay={canPlay} />
           </div>
         </div>
       </div>

@@ -64,10 +64,6 @@ async function play() {
   const finger = document.createElement("div");
   finger.className = "autopilot-finger";
   document.body.append(finger);
-  window.parent.postMessage(
-    "lithium-workout-preview-ready",
-    window.location.origin,
-  );
 
   async function tap(
     selector,
@@ -120,14 +116,9 @@ function start(event) {
   if (event.source !== window.parent || event.origin !== window.location.origin)
     return;
   if (event.data !== "lithium-workout-preview-init") return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   window.removeEventListener("message", start);
-  play().catch((error) => {
-    window.parent.postMessage(
-      "lithium-workout-preview-stopped",
-      window.location.origin,
-    );
-    console.error("workout_preview_stopped", error);
-  });
+  play().catch((error) => console.error("workout_preview_stopped", error));
 }
 
 if (window.parent !== window) window.addEventListener("message", start);
