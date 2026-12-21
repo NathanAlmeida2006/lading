@@ -233,8 +233,7 @@ export const PUBLIC_CONTACT = isRealEmail(CONFIG.supplier.contact)
   ? CONFIG.supplier.contact.trim()
   : null;
 
-// A demo publicada só aceita o quadro nos endereços oficiais da landing. No `npm run dev`, ela vem do servidor local dela
-// (`npm run dev -- --port 5174` em app-demo).
+// O botão de testar a demo aponta para o servidor de app-demo durante o desenvolvimento.
 export const DEMO_ORIGIN = import.meta.env?.DEV
   ? "http://localhost:5174"
   : "https://demo.lithium.app.br";

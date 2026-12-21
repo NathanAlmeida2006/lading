@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONTENT } from "../content/content.js";
-import { DEMO_ORIGIN } from "../infra/config.js";
 import { useStoppable } from "../components/ui/useStoppable.js";
 import { Rails } from "../components/visuals/Rails.jsx";
 import { isPaused, subscribeToPause } from "../sensory/pause.js";
@@ -9,24 +8,13 @@ import { BLOCK, ENVELOPE } from "../app/ui.js";
 
 // A demo é desenhada na largura de um celular e encolhe até caber no aparelho.
 const PHONE_WIDTH = 390;
+const PREVIEW_URL = "/workout-preview/index.html#/anotar/treino";
 
 const serverSnapshot = () => false;
 
-// A ficha parada: aparece enquanto a demo carrega e é o que fica se ela não abrir ou se o visitante não quer movimento.
-const poster = (
-  <img
-    src="/images/app-treino.webp"
-    alt=""
-    width="780"
-    height="3900"
-    loading="lazy"
-    className="h-auto w-full"
-  />
-);
-
 /**
- * A demo de verdade se usando sozinha (o piloto mora em app-demo, `src/demo/autopilot.ts`). Ninguém a toca: sem receber
- * dedo, roda nem teclado, ela não prende a rolagem da página.
+ * A ficha e o piloto originais são arquivos estáticos da landing, em `public/workout-preview`.
+ * O quadro mantém os estilos e a rolagem interna da ficha separados da página.
  * @returns {JSX.Element} O quadro, invisível até a demo avisar que está pronta.
  */
 function DemoAnimation() {
@@ -36,8 +24,10 @@ function DemoAnimation() {
 
   useEffect(() => {
     const handleMessage = (event) => {
-      if (event.origin !== DEMO_ORIGIN || event.source !== frame.current?.contentWindow) return;
-      if (event.data === "lithium-demo-ready") setIsReady(true);
+      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow)
+        return;
+      if (event.data === "lithium-workout-preview-ready") setIsReady(true);
+      if (event.data === "lithium-workout-preview-stopped") setIsReady(false);
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
@@ -54,9 +44,14 @@ function DemoAnimation() {
   return (
     <iframe
       ref={frame}
-      src={`${DEMO_ORIGIN}/#/anotar/treino`}
-      onLoad={() => frame.current?.contentWindow?.postMessage("lithium-demo-init", DEMO_ORIGIN)}
-      title="Demo do Lithium"
+      src={PREVIEW_URL}
+      onLoad={() =>
+        frame.current?.contentWindow?.postMessage(
+          "lithium-workout-preview-init",
+          window.location.origin,
+        )
+      }
+      title="Animação do Treino A"
       aria-hidden="true"
       tabIndex={-1}
       inert
@@ -99,8 +94,12 @@ export function AppShowcase() {
           className="mx-auto w-[calc(100%-var(--space-7))] max-w-102 rounded-[36px] border border-line-strong bg-surface-1 p-2 shadow-2xl"
         >
           <div className="relative aspect-[390/844] max-h-[75svh] w-full overflow-hidden rounded-[28px] bg-void">
-            {isSeen && poster}
-            <noscript>{poster}</noscript>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 grid place-items-center font-secondary text-h1 text-bone"
+            >
+              Treino A
+            </div>
             {isSeen && !isPausedNow && !isReduced && <DemoAnimation />}
           </div>
         </div>

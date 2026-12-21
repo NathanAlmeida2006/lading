@@ -1,0 +1,1 @@
+var e=`cz-heading`,t=`cz-heading pb-3 [border-bottom:var(--thread)]`,n=`hyphens-auto text-justify text-normal`;export{t as n,e as r,n as t};

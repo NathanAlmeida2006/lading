@@ -16,15 +16,24 @@ const CHECKOUT = '#oferta a[data-posicao="oferta"]';
 const ROLL = "#inicio .painel__rodape a";
 let browser;
 let headers;
+let previewHeaders;
 
 before(async () => {
-  const block = (await local("dist/_headers")).toString().split("\n\n")[0].split("\n").slice(1);
-  headers = Object.fromEntries(
-    block.map((line) => {
-      const at = line.indexOf(":");
-      return [line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim()];
-    }),
-  );
+  const blocks = (await local("dist/_headers")).toString().trim().split("\n\n");
+  const parse = (pattern) =>
+    Object.fromEntries(
+      blocks
+        .find((block) => block.startsWith(pattern + "\n"))
+        .split("\n")
+        .slice(1)
+        .filter((line) => !line.trimStart().startsWith("!"))
+        .map((line) => {
+          const at = line.indexOf(":");
+          return [line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim()];
+        }),
+    );
+  headers = parse("/*");
+  previewHeaders = { ...headers, ...parse("/workout-preview/*") };
   assert.ok(headers["content-security-policy"]);
   browser = await chromium.launch({
     headless: true,
@@ -43,7 +52,6 @@ async function visit(t, options = {}) {
     holdSdk,
     holdCollect,
     hidden,
-    silentDemo,
     viewport = { width: 390, height: 844 },
     reducedMotion = "reduce",
   } = options;
@@ -143,17 +151,8 @@ async function visit(t, options = {}) {
     if (url.hostname === "pay.hotmart.com" && holdCollect) return route.fulfill({ status: 204 });
     if (url.hostname === "pay.hotmart.com")
       return route.fulfill({ contentType: "text/html", body: "<title>checkout</title>" });
-    // Um substituto da demo: responde à landing como ela, e é alto para poder prender a rolagem se receber a roda.
     if (url.href.startsWith(DEMO))
-      return route.fulfill({
-        contentType: "text/html; charset=utf-8",
-        body: `<button style="height:3000px">Série 1 de 2 feita</button><script>
-          addEventListener("message", ({ data, origin }) => {
-            if (data !== "lithium-demo-init" || ${Boolean(silentDemo)}) return;
-            parent.postMessage("lithium-demo-ready", origin);
-          });
-        </script>`,
-      });
+      return route.fulfill({ contentType: "text/html", body: "<title>Demo do Lithium</title>" });
     return route.abort();
   }
 
@@ -164,7 +163,15 @@ async function visit(t, options = {}) {
         contentType: "text/html; charset=utf-8",
         body: await local("dist/index.html"),
       });
-    const asset = /^\/(assets|fonts)\/[\w.-]+\.(js|css|woff2)$/.exec(url.pathname);
+    if (url.pathname === "/workout-preview/index.html")
+      return route.fulfill({
+        headers: previewHeaders,
+        contentType: "text/html; charset=utf-8",
+        body: await local("dist/workout-preview/index.html"),
+      });
+    const asset = /^\/(assets|fonts|workout-preview(?:\/assets)?)\/[\w.-]+\.(js|css|woff2)$/.exec(
+      url.pathname,
+    );
     if (!asset) return route.abort();
     return route.fulfill({
       headers: { "x-content-type-options": "nosniff" },
@@ -439,48 +446,47 @@ test("demo invite: the button opens the demo in another tab, with the campaign, 
   assert.equal(new URL(v.page.url()).host, "lithium.app.br");
 });
 
-/** Abre a seção do app e espera o quadro da demo carregar o documento. */
-async function openDemo(v) {
-  await scrollTo(v.page, "#app");
-  const demo = v.page.locator("#app iframe");
-  await demo.waitFor({ state: "attached" });
-  await (await (await demo.elementHandle()).contentFrame()).waitForLoadState();
-  await frames(v.page);
-  return demo;
+const MOVING = { consent: false, holdSdk: true, reducedMotion: "no-preference" };
+const PHONE = '#app [role="img"]';
+const FRAME = "#app iframe";
+const PREVIEW = "/workout-preview/index.html#/anotar/treino";
+
+async function openWorkout(page) {
+  await scrollTo(page, PHONE, "center");
+  await page.locator(FRAME).waitFor({ state: "visible" });
+  return page.frameLocator(FRAME);
 }
 
-const MOVING = { consent: false, holdSdk: true, reducedMotion: "no-preference" };
-const isDemoRequested = (v) => v.state.requests.some((u) => u.hostname === "demo.lithium.app.br");
-
-test("demo: loads only when #app is reached, on the workout log", async (t) => {
-  const v = await visit(t, { ...MOVING, viewport: { width: 390, height: 240 } });
-  assert.equal(await v.page.locator("#app iframe").count(), 0);
-  assert.equal(isDemoRequested(v), false);
-  const demo = await openDemo(v);
-  assert.equal(await demo.getAttribute("src"), `${DEMO}#/anotar/treino`);
+test("the original workout cycle runs using only the landing origin", async (t) => {
+  const v = await visit(t, { ...MOVING, query: "?utm_source=instagram&fbclid=test" });
+  const workout = await openWorkout(v.page);
+  assert.equal(await v.page.locator(FRAME).getAttribute("src"), PREVIEW);
+  await workout.getByRole("heading", { name: "Treino A", exact: true }).waitFor();
+  await workout.getByText("1 série anotada de 12").waitFor();
+  await workout.getByText(/^Descanso · /).waitFor();
+  await workout.getByText("4 séries anotadas de 12").waitFor({ timeout: 20000 });
+  await workout.getByRole("heading", { name: "Treino registrado nesta visita." }).waitFor();
+  await workout.getByRole("heading", { name: /Projeto\s*Lithium/ }).waitFor();
+  await workout.getByRole("heading", { name: "Treino A", exact: true }).waitFor();
+  await workout.getByText("1 série anotada de 12").waitFor();
+  const embeddedRequests = v.state.requests.filter((url) =>
+    url.pathname.startsWith("/workout-preview/"),
+  );
+  assert.ok(embeddedRequests.length > 1);
+  assert.ok(embeddedRequests.every((url) => url.origin === ORIGIN));
+  assert.equal(
+    v.state.requests.some((url) => url.hostname === "demo.lithium.app.br"),
+    false,
+  );
+  assert.deepEqual(v.errors, []);
 });
 
-test("demo: silent frame stays invisible over the poster; foreign messages are ignored", async (t) => {
-  const v = await visit(t, { ...MOVING, silentDemo: true });
-  const demo = await openDemo(v);
-  // Uma mensagem da própria landing (origem e fonte erradas) não pode liberar o quadro.
-  await v.page.evaluate(() => postMessage("lithium-demo-ready", "*"));
-  await frames(v.page);
-  assert.equal(await demo.isVisible(), false, "iframe visible without an answer");
-  assert.equal(await v.page.locator('#app img[src="/images/app-treino.webp"]').count(), 1);
-});
-
-test("demo: the wheel over the phone scrolls the landing, and nothing in it takes a click or focus", async (t) => {
+test("the wheel over the workout animation scrolls the landing", async (t) => {
   const v = await visit(t, MOVING);
-  const demo = await openDemo(v);
-  await demo.waitFor({ state: "visible" });
-  await scrollTo(v.page, "#app iframe", "center");
-  const box = await demo.boundingBox();
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  const hit = await v.page.evaluate((at) => document.elementFromPoint(...at).tagName, [x, y]);
-  assert.notEqual(hit, "IFRAME");
+  await openWorkout(v.page);
+  const frame = v.page.locator(FRAME);
+  const box = await frame.boundingBox();
   const before = await v.page.evaluate(() => scrollY);
-  // Espera por evento de rolagem (a CSP da página proíbe waitForFunction); sem rolagem, rejeita em 5 s.
   const scrolled = v.page.evaluate(
     (from) =>
       new Promise((resolve, reject) => {
@@ -494,57 +500,55 @@ test("demo: the wheel over the phone scrolls the landing, and nothing in it take
       }),
     before,
   );
-  await v.page.mouse.move(x, y);
+  await v.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await v.page.mouse.wheel(0, 300);
   await scrolled;
-  await demo.evaluate((node) => node.focus());
+  await frame.evaluate((node) => node.focus());
   assert.notEqual(await v.page.evaluate(() => document.activeElement.tagName), "IFRAME");
 });
 
-test("demo: reduced motion and the pause button keep the still poster", async (t) => {
+test("reduced motion and the pause button keep the static Treino A screen", async (t) => {
   const reduced = await visit(t, { ...MOVING, reducedMotion: "reduce" });
-  await scrollTo(reduced.page, "#app");
-  await reduced.page.locator('#app img[src="/images/app-treino.webp"]').waitFor({
-    state: "attached",
-  });
-  assert.equal(isDemoRequested(reduced), false);
+  await scrollTo(reduced.page, PHONE, "center");
+  await reduced.page
+    .locator(PHONE)
+    .getByText("Treino A", { exact: true })
+    .waitFor({ state: "attached" });
+  assert.equal(await reduced.page.locator(FRAME).count(), 0);
 
   const v = await visit(t, MOVING);
-  const demo = await openDemo(v);
+  await openWorkout(v.page);
+  const frame = v.page.locator(FRAME);
   const pause = (name) => v.page.getByRole("button", { name }).evaluate((node) => node.click());
   await pause("Pausar animações");
-  await demo.waitFor({ state: "detached" });
+  await frame.waitFor({ state: "detached" });
   await pause("Retomar animações");
-  await demo.waitFor({ state: "visible" });
+  await frame.waitFor({ state: "visible" });
 });
 
 for (const width of [320, 390, 1440]) {
-  test(`demo: iframe is 390px wide, scaled to the phone screen at ${width}px`, async (t) => {
+  test(`the original 390px screen fits the phone at ${width}px`, async (t) => {
     const v = await visit(t, { ...MOVING, viewport: { width, height: 844 } });
-    const demo = await openDemo(v);
-    await demo.waitFor({ state: "visible" });
-    const m = await v.page.evaluate(() => {
-      const node = document.querySelector("#app iframe");
+    await openWorkout(v.page);
+    const m = await v.page.locator(FRAME).evaluate((node) => {
       const frame = node.getBoundingClientRect();
       const screen = node.parentElement.getBoundingClientRect();
       const phone = node.closest('[role="img"]').getBoundingClientRect();
-      // Os trilhos das pontas, o primeiro e o último da camada de fundo.
-      const rails = document.querySelector('#app > [aria-hidden="true"] > div').children;
+      const rails = node.closest("section").querySelector('[aria-hidden="true"] > div').children;
       return {
         railGaps: [
           phone.left - rails[0].getBoundingClientRect().right,
           rails[rails.length - 1].getBoundingClientRect().left - phone.right,
         ],
         css: node.offsetWidth,
-        frame: [frame.width, frame.height],
-        screen: [screen.width, screen.height],
+        widthDelta: frame.width - screen.width,
+        heightDelta: frame.height - screen.height,
         overflow: document.documentElement.scrollWidth - innerWidth,
       };
     });
     assert.equal(m.css, 390);
     assert.ok(Math.min(...m.railGaps) >= 20, `rail too close: ${JSON.stringify(m)}`);
-    assert.ok(Math.abs(m.frame[0] - m.screen[0]) <= 1, JSON.stringify(m));
-    assert.ok(Math.abs(m.frame[1] - m.screen[1]) <= 1, JSON.stringify(m));
+    assert.ok(Math.abs(m.widthDelta) <= 1 && Math.abs(m.heightDelta) <= 1, JSON.stringify(m));
     assert.ok(m.overflow <= 0, `horizontal scroll: ${JSON.stringify(m)}`);
   });
 }

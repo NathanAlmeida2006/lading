@@ -68,8 +68,13 @@ test("CSP tem frame-ancestors exatamente 'none'", () => {
   assert.deepEqual(fontes("frame-ancestors"), ["'none'"]);
 });
 
-test("only the Lithium demo can be embedded", () => {
-  assert.deepEqual(fontes("frame-src"), ["https://demo.lithium.app.br"]);
+test("only same-origin documents can be framed, and only the workout preview allows it", () => {
+  assert.deepEqual(fontes("frame-src"), ["'self'"]);
+  const preview = blocos["/workout-preview/*"];
+  assert.ok(preview.includes("! Content-Security-Policy"));
+  assert.ok(preview.includes("! X-Frame-Options"));
+  assert.equal(valor(preview, "X-Frame-Options"), "SAMEORIGIN");
+  assert.match(valor(preview, "Content-Security-Policy"), /(?:^|; )frame-ancestors 'self'$/);
 });
 
 test("script-src tem 'self'", () => {
