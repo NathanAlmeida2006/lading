@@ -8,6 +8,7 @@ import { chromium } from "playwright-core";
 const ORIGIN = "https://lithium.app.br";
 const DEMO = "https://demo.lithium.app.br/";
 const HOTMART_SDK = "https://checkout.hotmart.com/lib/hotmart-checkout-elements.js";
+const CHECKOUT_MODEL = "/models-3d/dumbbell-low-poly.glb";
 const ROOT = new URL("../../", import.meta.url);
 const local = (path) => readFile(new URL(path, ROOT));
 const TYPES = { js: "text/javascript", css: "text/css", woff2: "font/woff2" };
@@ -200,6 +201,11 @@ async function visit(t, options = {}) {
         contentType: "text/html; charset=utf-8",
         body: await local("dist/workout-preview/index.html"),
       });
+    if (url.pathname === CHECKOUT_MODEL)
+      return route.fulfill({
+        contentType: "model/gltf-binary",
+        body: await local(`dist${CHECKOUT_MODEL}`),
+      });
     const asset = /^\/(assets|fonts|workout-preview(?:\/assets)?)\/[\w.-]+\.(js|css|woff2)$/.exec(
       url.pathname,
     );
@@ -334,7 +340,7 @@ test("refusing on the banner: never writes a Clarity cookie, keeps measuring", a
   );
 });
 
-test("checkout overlay loads on purchase intent, keeps attribution and returns focus", async (t) => {
+test("one click opens the form below the offer and preserves attribution and focus", async (t) => {
   const query = {
     utm_source: "ig",
     utm_medium: "cpc",
@@ -350,21 +356,69 @@ test("checkout overlay loads on purchase intent, keeps attribution and returns f
   });
   await started(v.state);
   assert.ok(v.state.requests.every((request) => request.href !== HOTMART_SDK));
+  assert.ok(v.state.requests.every((request) => request.pathname !== CHECKOUT_MODEL));
   assert.equal(new URL(v.page.url()).pathname, "/");
+  const model = v.page.waitForResponse(
+    (response) => new URL(response.url()).pathname === CHECKOUT_MODEL,
+  );
   const navigation = v.page.waitForRequest((r) => r.url().startsWith("https://pay.hotmart.com/"), {
     timeout: 2000,
   });
   await v.page.locator(CHECKOUT).click({ noWaitAfter: true });
+  const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
+  await dialog.locator("canvas").waitFor();
+  assert.ok((await model).ok());
   const url = new URL((await navigation).url());
   for (const [key, value] of Object.entries(query))
     assert.equal(url.searchParams.get(key), value, key);
   assert.equal(url.pathname, "/elements");
   assert.equal(url.searchParams.get("checkoutMode"), "2");
   assert.equal(url.searchParams.get("off"), "bw0pz7t3");
-  const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
   await dialog.getByText("Abrindo o checkout da Hotmart…").waitFor({ state: "hidden" });
+  await dialog.locator('iframe[title="Pagamento do Protocolo Lithium na Hotmart"]').waitFor();
+  assert.equal(await dialog.getAttribute("aria-describedby"), "checkout-provider");
+  assert.equal(await dialog.getByText("Pagamento pela Hotmart", { exact: true }).count(), 1);
+  await dialog.getByRole("timer", { name: "Tempo restante da promoção" }).waitFor();
+  const close = dialog.getByRole("button", { name: "Fechar checkout" });
+  const titleBox = await dialog.getByRole("heading", { name: "Finalizar compra" }).boundingBox();
+  const closeBox = await close.boundingBox();
+  assert.ok(Math.abs(titleBox.y + titleBox.height / 2 - closeBox.y - closeBox.height / 2) < 1);
+  assert.equal(await dialog.getByText("Pausar animações", { exact: true }).count(), 0);
+  assert.equal(await dialog.locator("img").count(), 0);
+  assert.equal(await dialog.getByRole("link", { name: "Abrir na Hotmart" }).count(), 0);
+  const banner = dialog.getByRole("region", { name: "GARANTA SEU ACESSO" });
+  assert.equal(await banner.locator(".tip").count(), 10);
+  assert.doesNotMatch(
+    await banner.textContent(),
+    /Protocolo|Organize seu treino|R\$ 79,99|à vista|Pagamento único|dias de garantia/,
+  );
+  assert.ok(
+    await banner.evaluate((panel) => {
+      const form = panel.closest("dialog").querySelector("iframe");
+      return (
+        panel.classList.contains("supports-[height:1svh]:min-h-[68.8svh]") &&
+        Boolean(panel.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+    }),
+  );
+  await dialog.getByRole("button", { name: "Ir para o pagamento" }).click();
+  const payment = dialog.getByRole("region", { name: "Formulário de pagamento" });
+  assert.ok(await payment.evaluate((node) => node === document.activeElement));
+  const title = dialog.locator("#checkout-title");
+  const provider = dialog.locator("#checkout-provider");
+  await title.waitFor({ state: "hidden" });
+  await provider.waitFor({ state: "hidden" });
+  await dialog.getByRole("timer", { name: "Tempo restante da promoção" }).waitFor();
+  await banner.evaluate((panel) => panel.parentElement.scrollTo({ top: 0, behavior: "instant" }));
+  await title.waitFor({ state: "visible" });
+  await provider.waitFor({ state: "visible" });
+  await payment.evaluate((node) => {
+    node.parentElement.scrollTo({ top: node.parentElement.scrollHeight, behavior: "instant" });
+  });
+  await title.waitFor({ state: "hidden" });
+  await provider.waitFor({ state: "hidden" });
   assert.equal(new URL(v.page.url()).origin, ORIGIN);
-  await dialog.getByRole("button", { name: "Fechar checkout" }).click();
+  await close.click();
   await dialog.waitFor({ state: "hidden" });
   await v.page.locator(`${CHECKOUT}:focus`).waitFor();
   await leave(v);
@@ -407,17 +461,18 @@ const scrollTo = (page, selector, block = "start") =>
     node.scrollIntoView({ block: at, behavior: "instant" });
   }, block);
 
-test("a blocked checkout SDK leaves the direct offer available and the click stays queued", async (t) => {
+test("a blocked checkout SDK can retry inside the modal and the purchase click stays queued", async (t) => {
   const v = await visit(t, { consent: false, holdSdk: true, failCheckout: true });
   await queued(v.page, "viu_dobra");
   await v.page.locator(CHECKOUT).click({ noWaitAfter: true });
   const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
-  await dialog.getByText("Não foi possível carregar o checkout.", { exact: false }).waitFor();
-  const popup = v.context.waitForEvent("page");
-  await dialog.getByRole("link", { name: "Abrir na Hotmart" }).click();
-  const tab = await popup;
-  await tab.waitForURL(/^https:\/\/pay\.hotmart\.com\/Y108171272A\?/);
-  assert.equal(new URL(tab.url()).searchParams.get("off"), "bw0pz7t3");
+  const failure = dialog.getByText("Não foi possível carregar o checkout.");
+  await failure.waitFor();
+  const retry = v.page.waitForRequest(HOTMART_SDK);
+  await dialog.getByRole("button", { name: "Tentar novamente" }).click();
+  await retry;
+  await failure.waitFor();
+  assert.equal(v.context.pages().length, 1);
   await queued(v.page, "clicou_checkout");
   assert.equal(new URL(v.page.url()).host, "lithium.app.br");
   assert.equal(await v.page.locator(CHECKOUT).getAttribute("target"), null);

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { isMotionReduced } from "../../sensory/tokens.js";
+import { isPaused, subscribeToPause } from "../../sensory/pause.js";
+import { isMotionReduced, subscribeToMotionPreference } from "../../sensory/tokens.js";
 import { parseGlbEdges } from "./glb.js";
 
 // Vem do app-lithium (src/componentes/Modelo3D.jsx): o leitor de `.glb` em arestas e o desenho em canvas 2D,
@@ -50,7 +51,7 @@ const warnOnce = (model, error) => {
  * `color` é a do traço. `origin` (ms, relógio de `performance.now()`) é de onde o giro conta; `pose(t)` (t em s, devolve os ângulos [x, y, z]) troca o giro e `shouldFloat` false tira o balanço; O modelo aparece de uma vez, quando chega. Sob movimento reduzido, fica parado.
  * @param {object} props
  * @param {string} props.model - Nome do modelo em public/models-3d.
- * @param {string} props.color - Cor do traço.
+ * @param {string} [props.color] - Cor do traço. Por padrão, usa a cor CSS do quadro.
  * @param {string} [props.className=""] - Classes que posicionam e dimensionam o canvas.
  * @param {number} [props.origin] - Hora (performance.now) de onde o giro conta.
  * @param {(t: number) => number[]} [props.pose] - Troca o giro: recebe t em segundos e devolve [x, y, z].
@@ -73,13 +74,16 @@ export function Model3D({ model, color, className = "", origin, pose, shouldFloa
       canvas.remove();
       return;
     } // sem contexto 2D (memória do aparelho esgotada): fica só o fundo, a capa não quebra
-    const reduced = isMotionReduced();
     let frame = 0;
     let alive = true;
     let canvasWidth = 0;
     let canvasHeight = 0;
     let dpr = 1;
-    const start = origin ?? performance.now(); // o giro conta desde `origin`: cortes seguidos continuam o mesmo giro
+    let isVisible = typeof IntersectionObserver === "undefined";
+    let isMoving = false;
+    let elapsed = 0;
+    /** @type {number|undefined} */
+    let previousFrame;
 
     const adjust = () => {
       dpr = Math.min(devicePixelRatio, 2);
@@ -92,7 +96,7 @@ export function Model3D({ model, color, className = "", origin, pose, shouldFloa
     adjust();
     const observer = new ResizeObserver(() => {
       adjust();
-      if (reduced) draw(start);
+      if (state.model) state.request?.();
     });
     observer.observe(node);
 
@@ -101,8 +105,17 @@ export function Model3D({ model, color, className = "", origin, pose, shouldFloa
       if (!alive) return;
       ctx.clearRect(0, 0, canvasWidth, canvasHeight);
       const { model } = state;
-      if (model && canvasWidth && canvasHeight) {
-        const t = reduced ? 0 : (now - start) / 1000;
+      if (!model) return;
+      if (isMoving) {
+        // No vídeo, as cenas compartilham o relógio. No checkout, o giro retoma da última pose visível.
+        elapsed =
+          origin === undefined
+            ? elapsed + Math.min(now - (previousFrame ?? now), 50)
+            : Math.max(0, now - origin);
+        previousFrame = now;
+      }
+      if (canvasWidth && canvasHeight) {
+        const t = elapsed / 1000;
         const { segments, radius } = model;
         const [ax, ay, az] = pose
           ? pose(t)
@@ -154,22 +167,48 @@ export function Model3D({ model, color, className = "", origin, pose, shouldFloa
         }
         ctx.stroke();
       }
-      if (!reduced) frame = requestAnimationFrame(draw);
+      if (isMoving) state.request?.();
     }
 
     // Com o laço girando, o modelo novo entra no próximo quadro; parado (movimento reduzido ou antes do 1o modelo), pede um desenho só.
     state.request = () => {
-      if (!frame) frame = requestAnimationFrame(draw);
+      if (!frame && isVisible && !document.hidden) frame = requestAnimationFrame(draw);
     };
+
+    function updatePlayback() {
+      isMoving = isVisible && !document.hidden && !isPaused() && !isMotionReduced();
+      if (!isMoving) {
+        previousFrame = undefined;
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      if (state.model) state.request?.();
+    }
+
+    const visibility = isVisible
+      ? null
+      : new IntersectionObserver(([entry]) => {
+          isVisible = entry.isIntersecting;
+          updatePlayback();
+        });
+    visibility?.observe(node);
+    const cancelPause = subscribeToPause(updatePlayback);
+    const cancelPreference = subscribeToMotionPreference(updatePlayback);
+    document.addEventListener("visibilitychange", updatePlayback);
+    updatePlayback();
 
     return () => {
       alive = false;
       state.request = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
+      visibility?.disconnect();
+      cancelPause();
+      cancelPreference();
+      document.removeEventListener("visibilitychange", updatePlayback);
       canvas.remove();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- intencional: shouldFloat, origin e pose são lidos uma vez na montagem; o laço e o canvas vivem enquanto o componente vive e rodar de novo os recriaria; a troca de modelo e cor tem o efeito seguinte
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- a pose e o relógio são da montagem; modelo e cor mudam no efeito seguinte, sem recriar o canvas
 
   useEffect(() => {
     const state = stateRef.current;
@@ -178,7 +217,7 @@ export function Model3D({ model, color, className = "", origin, pose, shouldFloa
       .then((m) => {
         if (!current) return;
         state.model = m;
-        state.color = color;
+        state.color = color ?? getComputedStyle(stageRef.current).color;
         state.request?.();
       })
       .catch((error) => {
