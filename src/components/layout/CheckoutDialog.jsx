@@ -16,25 +16,14 @@ const CheckoutModel = lazy(() =>
     .catch(() => ({ default: () => null })),
 );
 
-/** @param {MouseEvent} event */
-function findPurchaseLink(event) {
-  const { target, button, ctrlKey, metaKey, shiftKey, altKey, defaultPrevented } = event;
-  // Os cliques modificados mantêm o destino nativo do link.
-  if (defaultPrevented || button !== 0 || ctrlKey || metaKey || shiftKey || altKey) return null;
-  const link = target instanceof Element ? target.closest("a[data-posicao]") : null;
-  if (!(link instanceof HTMLAnchorElement)) return null;
-  return CTA_POSITIONS.some((position) => position === link.dataset.posicao) ? link : null;
-}
-
 /** @returns {JSX.Element} Um checkout compartilhado pelos botões de compra. */
 export function CheckoutDialog() {
   const dialogRef = useRef(/** @type {HTMLDialogElement|null} */ (null));
   const containerRef = useRef(/** @type {HTMLDivElement|null} */ (null));
   const paymentRef = useRef(/** @type {HTMLDivElement|null} */ (null));
-  const retryRef = useRef(/** @type {(() => void)|null} */ (null));
   const [isOpen, setIsOpen] = useState(false);
   const [isAtPayment, setIsAtPayment] = useState(false);
-  const [status, setStatus] = useState("idle");
+  const [feedback, setFeedback] = useState(/** @type {"idle"|"waiting"|"failed"} */ ("idle"));
   const checkoutHref = buildCheckoutUrl(useCampaignParams());
 
   useEffect(() => {
@@ -47,59 +36,138 @@ export function CheckoutDialog() {
     const page = document.documentElement;
     /** @type {HTMLAnchorElement|null} */
     let trigger = null;
-    /** @type {Promise<void>|undefined} */
+    /** @type {HTMLAnchorElement|null} */
+    let pendingTrigger = null;
+    /** @type {Promise<boolean>|undefined} */
     let attempt;
+    let hasStartedCheckout = false;
+    const fold = document.getElementById("inicio");
+    const offer = document.getElementById("oferta");
+    const checkoutObserver =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver((entries) => {
+            // A doca de compra pode aparecer assim que a primeira seção sai da tela.
+            if (
+              entries.some(({ target, isIntersecting }) =>
+                target === fold ? !isIntersecting : isIntersecting,
+              )
+            )
+              prepareCheckout();
+          })
+        : null;
+
+    /** @param {EventTarget|null} target */
+    function findPurchaseLink(target) {
+      const link = target instanceof Element ? target.closest("a[data-posicao]") : null;
+      if (!(link instanceof HTMLAnchorElement)) return null;
+      if (link.origin !== checkoutUrl.origin || link.pathname !== checkoutUrl.pathname) return null;
+      return CTA_POSITIONS.some((position) => position === link.dataset.posicao) ? link : null;
+    }
+
+    /** @param {Event} event */
+    function prepareFromLink({ target }) {
+      if (
+        findPurchaseLink(target) ||
+        (target instanceof Element && target.closest('a[href="#oferta"]'))
+      ) {
+        prepareCheckout();
+      }
+    }
+
+    function prepareCheckout() {
+      if (!hasStartedCheckout) void loadCheckout();
+    }
 
     function loadCheckout() {
-      if (attempt) return;
-      setStatus("loading");
+      if (attempt) return attempt;
+      hasStartedCheckout = true;
+      checkoutObserver?.disconnect();
       attempt = mountHotmartCheckout(container, checkoutUrl, scope.signal).then(
-        () => {
-          if (!scope.signal.aborted) setStatus("ready");
-        },
+        () => true,
         () => {
           attempt = undefined;
-          if (!scope.signal.aborted) setStatus("failed");
+          return false;
         },
       );
+      return attempt;
+    }
+
+    function clearPendingTrigger() {
+      pendingTrigger?.removeAttribute("aria-busy");
+      pendingTrigger = null;
+    }
+
+    /** @param {HTMLAnchorElement} link */
+    async function revealCheckout(link) {
+      pendingTrigger = link;
+      link.setAttribute("aria-busy", "true");
+      setFeedback("waiting");
+
+      const ready = await loadCheckout();
+      if (scope.signal.aborted || pendingTrigger !== link) return;
+      clearPendingTrigger();
+      if (!ready) {
+        setFeedback("failed");
+        return;
+      }
+
+      setFeedback("idle");
+      dialog.inert = false;
+      try {
+        dialog.showModal();
+      } catch {
+        dialog.inert = true;
+        window.location.assign(link.href);
+        return;
+      }
+      trigger = link;
+      page.classList.add("checkout-open");
+      setIsOpen(true);
     }
 
     /** @param {MouseEvent} event */
     function openFromLink(event) {
-      const link = findPurchaseLink(event);
-      if (!link || link.origin !== checkoutUrl.origin || link.pathname !== checkoutUrl.pathname)
-        return;
+      const { target, button, ctrlKey, metaKey, shiftKey, altKey, defaultPrevented } = event;
+      // Os cliques modificados mantêm o destino nativo do link.
+      if (defaultPrevented || button !== 0 || ctrlKey || metaKey || shiftKey || altKey) return;
+      const link = findPurchaseLink(target);
+      if (!link) return;
 
-      if (!dialog.open) {
-        try {
-          dialog.showModal();
-        } catch {
-          // Quando o diálogo não pode abrir, o navegador segue o link da Hotmart.
-          return;
-        }
-        trigger = link;
-        page.classList.add("checkout-open");
-        setIsOpen(true);
-      }
       event.preventDefault();
-      loadCheckout();
+      if (!pendingTrigger && !dialog.open) void revealCheckout(link);
+    }
+
+    /** @param {KeyboardEvent} event */
+    function cancelWaiting(event) {
+      if (event.key !== "Escape" || !pendingTrigger) return;
+      clearPendingTrigger();
+      setFeedback("idle");
     }
 
     function restorePage() {
       if (dialog.open) return;
+      dialog.inert = true;
       page.classList.remove("checkout-open");
       if (!scope.signal.aborted) setIsOpen(false);
       trigger?.focus({ preventScroll: true });
       trigger = null;
     }
 
-    retryRef.current = loadCheckout;
+    if (fold) checkoutObserver?.observe(fold);
+    if (offer) checkoutObserver?.observe(offer);
+    document.addEventListener("pointerover", prepareFromLink);
+    document.addEventListener("focusin", prepareFromLink);
     document.addEventListener("click", openFromLink);
+    document.addEventListener("keydown", cancelWaiting);
     dialog.addEventListener("close", restorePage);
     return () => {
+      checkoutObserver?.disconnect();
+      document.removeEventListener("pointerover", prepareFromLink);
+      document.removeEventListener("focusin", prepareFromLink);
       document.removeEventListener("click", openFromLink);
+      document.removeEventListener("keydown", cancelWaiting);
       dialog.removeEventListener("close", restorePage);
-      retryRef.current = null;
+      clearPendingTrigger();
       scope.abort();
       if (dialog.open) dialog.close();
       restorePage();
@@ -135,110 +203,95 @@ export function CheckoutDialog() {
     : "col-start-2 row-start-1 md:col-start-3";
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="checkout-title"
-      aria-describedby="checkout-provider"
-      data-lenis-prevent
-      className="m-auto hidden h-screen max-h-none w-full max-w-none overflow-hidden bg-surface-1 text-bone open:block supports-[height:100dvh]:h-dvh backdrop:bg-void/80 motion-safe:open:[animation:reveal_var(--motion-slow)_var(--ease-default)]"
-    >
-      <div className="flex h-full flex-col">
-        <header className="shrink-0 border-b border-line-strong bg-void">
-          <div
-            className={`${ENVELOPE} relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pt-[max(var(--space-3),env(safe-area-inset-top))] pb-3 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-5 ${isAtPayment ? "gap-y-0" : "gap-y-1"}`}
-          >
+    <>
+      <p
+        role="status"
+        className={
+          feedback === "failed"
+            ? "pointer-events-none fixed inset-x-4 top-[max(var(--space-4),env(safe-area-inset-top))] z-20 mx-auto max-w-sm rounded-detail border border-line-strong bg-void p-3 text-center font-tertiary text-caption text-bone shadow-lg"
+            : "sr-only"
+        }
+      >
+        {feedback === "waiting" && "Preparando o pagamento…"}
+        {feedback === "failed" &&
+          "Não foi possível preparar o pagamento. Use o botão de compra para tentar novamente."}
+      </p>
+      {/* A janela fechada mantém o espaço do formulário e fica fora da navegação. */}
+      <dialog
+        ref={dialogRef}
+        inert={!isOpen}
+        aria-labelledby="checkout-title"
+        aria-describedby="checkout-provider"
+        data-lenis-prevent
+        className="m-auto block h-screen max-h-none w-full max-w-none overflow-hidden bg-surface-1 text-bone not-open:pointer-events-none not-open:invisible not-open:fixed not-open:inset-0 supports-[height:100dvh]:h-dvh backdrop:bg-void/80 motion-safe:open:[animation:reveal_var(--motion-slow)_var(--ease-default)]"
+      >
+        <div className="flex h-full flex-col">
+          <header className="shrink-0 border-b border-line-strong bg-void">
             <div
-              className={`col-start-1 row-start-1 ${headerCopy} ${isAtPayment ? "min-h-0" : "min-h-11"}`}
+              className={`${ENVELOPE} relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pt-[max(var(--space-3),env(safe-area-inset-top))] pb-3 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-5 ${isAtPayment ? "gap-y-0" : "gap-y-1"}`}
             >
-              <h2
-                id="checkout-title"
-                className="min-h-0 self-center overflow-hidden font-secondary text-h2-large leading-none font-extrabold uppercase md:text-h1"
+              <div
+                className={`col-start-1 row-start-1 ${headerCopy} ${isAtPayment ? "min-h-0" : "min-h-11"}`}
               >
-                Finalizar compra
-              </h2>
-            </div>
-            <div className={`col-start-1 row-start-2 ${headerCopy}`}>
-              <p
-                id="checkout-provider"
-                className="min-h-0 overflow-hidden font-tertiary text-caption text-silver"
-              >
-                Pagamento pela <strong className="font-semibold text-bone">Hotmart</strong>
-              </p>
-            </div>
-            {isOpen && <CheckoutCountdown isCompact={isAtPayment} />}
-            <button
-              type="button"
-              aria-label="Fechar checkout"
-              autoFocus
-              onClick={() => dialogRef.current?.close()}
-              className={`grid size-11 cursor-pointer place-items-center rounded-control border border-line-strong bg-surface-2 text-bone transition-colors hover:border-silver hover:bg-void focus-visible:-outline-offset-2 ${closePlacement}`}
-            >
-              <svg
-                aria-hidden="true"
-                className="block size-5"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M5 5l10 10M15 5L5 15" />
-              </svg>
-            </button>
-          </div>
-        </header>
-
-        <div
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-          onScroll={updateCheckoutHeader}
-        >
-          {status !== "idle" && <CheckoutOffer isOpen={isOpen} onGoToPayment={goToPayment} />}
-          <div
-            ref={paymentRef}
-            role="region"
-            aria-label="Formulário de pagamento"
-            tabIndex={-1}
-            className="mx-auto w-full max-w-3xl pb-[env(safe-area-inset-bottom)] focus-visible:-outline-offset-2"
-          >
-            <div
-              ref={containerRef}
-              inert={status !== "ready"}
-              aria-busy={status === "loading"}
-              className={`bg-bone-pure [&>iframe]:block! [&>iframe]:w-full! [&>iframe]:min-h-80! [&>iframe]:min-w-0! ${status === "ready" ? "" : "invisible h-0 overflow-clip"}`}
-            />
-            {(status === "loading" || status === "failed") && (
-              <div className="grid min-h-40 place-content-center gap-3 p-6 text-center font-tertiary text-body text-bone">
-                <div role="status" className="grid gap-3">
-                  {status === "loading" && (
-                    <span
-                      aria-hidden="true"
-                      className="mx-auto size-6 rounded-full border-2 border-line-strong border-t-accent motion-safe:animate-spin"
-                    />
-                  )}
-                  <p>
-                    {status === "loading"
-                      ? "Abrindo o checkout da Hotmart…"
-                      : "Não foi possível carregar o checkout."}
-                  </p>
-                </div>
-                {status === "failed" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      paymentRef.current?.focus({ preventScroll: true });
-                      retryRef.current?.();
-                    }}
-                    className="min-h-11 cursor-pointer justify-self-center px-3 font-semibold underline underline-offset-4"
-                  >
-                    Tentar novamente
-                  </button>
-                )}
+                <h2
+                  id="checkout-title"
+                  className="min-h-0 self-center overflow-hidden font-secondary text-h2-large leading-none font-extrabold uppercase md:text-h1"
+                >
+                  Finalizar compra
+                </h2>
               </div>
-            )}
+              <div className={`col-start-1 row-start-2 ${headerCopy}`}>
+                <p
+                  id="checkout-provider"
+                  className="min-h-0 overflow-hidden font-tertiary text-caption text-silver"
+                >
+                  Pagamento pela <strong className="font-semibold text-bone">Hotmart</strong>
+                </p>
+              </div>
+              {isOpen && <CheckoutCountdown isCompact={isAtPayment} />}
+              <button
+                type="button"
+                aria-label="Fechar checkout"
+                autoFocus
+                onClick={() => dialogRef.current?.close()}
+                className={`grid size-11 cursor-pointer place-items-center rounded-control border border-line-strong bg-surface-2 text-bone transition-colors hover:border-silver hover:bg-void focus-visible:-outline-offset-2 ${closePlacement}`}
+              >
+                <svg
+                  aria-hidden="true"
+                  className="block size-5"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <path d="M5 5l10 10M15 5L5 15" />
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          <div
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            onScroll={updateCheckoutHeader}
+          >
+            <CheckoutOffer isOpen={isOpen} onGoToPayment={goToPayment} />
+            <div
+              ref={paymentRef}
+              role="region"
+              aria-label="Formulário de pagamento"
+              tabIndex={-1}
+              className="mx-auto w-full max-w-3xl pb-[env(safe-area-inset-bottom)] focus-visible:-outline-offset-2"
+            >
+              <div
+                ref={containerRef}
+                className="bg-bone-pure [&>iframe]:block! [&>iframe]:w-full! [&>iframe]:min-h-80! [&>iframe]:min-w-0!"
+              />
+            </div>
           </div>
         </div>
-      </div>
-    </dialog>
+      </dialog>
+    </>
   );
 }
 

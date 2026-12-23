@@ -18,6 +18,19 @@ const CHECKOUT_TIMEOUT_MS = 15000;
 
 /** @type {Promise<HotmartSdk>|undefined} */
 let sdkLoad;
+let paymentConnectionPrepared = false;
+
+/** Abre a conexão do formulário em paralelo com o carregamento do SDK. */
+function preparePaymentConnection() {
+  if (paymentConnectionPrepared) return;
+  paymentConnectionPrepared = true;
+
+  const connection = document.createElement("link");
+  connection.rel = "preconnect";
+  connection.href = new URL(CONFIG.checkout.url).origin;
+
+  document.head.append(connection);
+}
 
 /** @returns {HotmartSdk|undefined} O SDK, quando o script oficial está disponível. */
 function getSdk() {
@@ -67,6 +80,7 @@ function loadSdk() {
  * @returns {Promise<void>} Resolve quando a Hotmart confirma o carregamento.
  */
 export async function mountHotmartCheckout(container, checkoutUrl, signal) {
+  preparePaymentConnection();
   const sdk = await loadSdk();
   if (signal.aborted) throw new Error("hotmart_checkout_cancelled");
 

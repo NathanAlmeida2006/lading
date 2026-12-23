@@ -128,7 +128,8 @@ export function trackLink(event) {
   if (!link) return;
   if (link.matches("#inicio .painel__rodape a")) clarity.sendEvent("clicou_rolar");
   if (link.origin === DEMO_ORIGIN) clarity.sendEvent("clicou_demo");
-  if (link.hasAttribute("data-posicao")) handleCheckout(link);
+  if (link.hasAttribute("data-posicao") && link.getAttribute("aria-busy") !== "true")
+    handleCheckout(link);
 }
 
 let isVideoStartTracked = false;

@@ -94,10 +94,11 @@ export function CtaButton({
         </span>
       </span>
       <span
-        className="shrink-0 transition-[translate] duration-(--motion-fast) ease-(--ease-default) motion-safe:group-hover/botao:translate-x-1"
+        className="relative shrink-0 transition-[translate] duration-(--motion-fast) ease-(--ease-default) motion-safe:group-hover/botao:translate-x-1"
         aria-hidden="true"
       >
-        &#8594;
+        <span className="group-aria-busy/botao:invisible">&#8594;</span>
+        <span className="absolute inset-0 m-auto hidden size-[1em] rounded-full border border-current border-r-transparent group-aria-busy/botao:block motion-safe:animate-spin" />
       </span>
     </a>
   );

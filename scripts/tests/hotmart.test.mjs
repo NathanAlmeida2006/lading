@@ -8,18 +8,29 @@ const flush = () => new Promise(setImmediate);
 async function harness(t) {
   const prior = { window: globalThis.window, document: globalThis.document };
   const scripts = [];
+  const links = [];
   const mounts = [];
   globalThis.window = {};
   globalThis.document = {
     createElement(tag) {
-      assert.equal(tag, "script");
       return {
+        tag,
         remove() {
           this.removed = true;
         },
       };
     },
-    head: { append: (script) => scripts.push(script) },
+    head: {
+      append(...nodes) {
+        for (const node of nodes) {
+          if (node.tag === "link") links.push(node);
+          else {
+            assert.equal(node.tag, "script");
+            scripts.push(node);
+          }
+        }
+      },
+    },
   };
   t.after(() => {
     for (const [name, value] of Object.entries(prior)) {
@@ -32,6 +43,7 @@ async function harness(t) {
   );
   return {
     scripts,
+    links,
     mounts,
     mount(container, params = {}, signal = new AbortController().signal) {
       return mountHotmartCheckout(container, new URL(buildCheckoutUrl(params)), signal);
@@ -66,13 +78,19 @@ function slot() {
   };
 }
 
-test("Checkout Elements loads on demand once and receives the direct offer and campaign", async (t) => {
+test("Checkout Elements connects in parallel and receives the direct offer and campaign", async (t) => {
   const hotmart = await harness(t);
   const first = slot();
   const second = slot();
+  assert.equal(hotmart.links.length, 0);
   assert.equal(hotmart.scripts.length, 0);
   const checkout = hotmart.mount(first, { utm_source: "ig", utm_content: "ad7", fbclid: "fb1" });
   const other = hotmart.mount(second);
+  assert.deepEqual(
+    hotmart.links.map(({ rel, href }) => ({ rel, href })),
+    [{ rel: "preconnect", href: "https://pay.hotmart.com" }],
+  );
+  assert.equal(hotmart.mounts.length, 0);
   assert.equal(hotmart.scripts.length, 1);
   assert.equal(
     hotmart.scripts[0].src,

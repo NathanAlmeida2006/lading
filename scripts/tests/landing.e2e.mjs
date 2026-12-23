@@ -34,7 +34,10 @@ const CHECKOUT_STUB = `
             ...options.visibilityOptions
           })) url.searchParams.append(key, value);
           const frame = document.createElement('iframe');
-          frame.addEventListener('load', options.onLoad, { once: true });
+          frame.addEventListener('load', () => {
+            options.onLoad();
+            frame.dataset.checkoutLoaded = '';
+          }, { once: true });
           frame.src = url.href;
           target.append(frame);
         }
@@ -340,7 +343,7 @@ test("refusing on the banner: never writes a Clarity cookie, keeps measuring", a
   );
 });
 
-test("one click opens the form below the offer and preserves attribution and focus", async (t) => {
+test("one click reveals the preloaded form below the offer and preserves attribution and focus", async (t) => {
   const query = {
     utm_source: "ig",
     utm_medium: "cpc",
@@ -358,12 +361,22 @@ test("one click opens the form below the offer and preserves attribution and foc
   assert.ok(v.state.requests.every((request) => request.href !== HOTMART_SDK));
   assert.ok(v.state.requests.every((request) => request.pathname !== CHECKOUT_MODEL));
   assert.equal(new URL(v.page.url()).pathname, "/");
-  const model = v.page.waitForResponse(
-    (response) => new URL(response.url()).pathname === CHECKOUT_MODEL,
-  );
   const navigation = v.page.waitForRequest((r) => r.url().startsWith("https://pay.hotmart.com/"), {
     timeout: 2000,
   });
+  await scrollTo(v.page, "#oferta");
+  const iframe = v.page.locator("dialog iframe[data-checkout-loaded]");
+  await iframe.waitFor({ state: "attached" });
+  assert.equal(await iframe.isVisible(), false);
+  assert.equal(await v.page.locator("dialog[open]").count(), 0);
+  assert.ok(v.state.requests.every((request) => request.pathname !== CHECKOUT_MODEL));
+  await iframe.evaluate((node) => {
+    node.dataset.preloaded = "";
+  });
+
+  const model = v.page.waitForResponse(
+    (response) => new URL(response.url()).pathname === CHECKOUT_MODEL,
+  );
   await v.page.locator(CHECKOUT).click({ noWaitAfter: true });
   const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
   await dialog.locator("canvas").waitFor();
@@ -374,8 +387,9 @@ test("one click opens the form below the offer and preserves attribution and foc
   assert.equal(url.pathname, "/elements");
   assert.equal(url.searchParams.get("checkoutMode"), "2");
   assert.equal(url.searchParams.get("off"), "bw0pz7t3");
-  await dialog.getByText("Abrindo o checkout da Hotmart…").waitFor({ state: "hidden" });
-  await dialog.locator('iframe[title="Pagamento do Protocolo Lithium na Hotmart"]').waitFor();
+  await dialog
+    .locator('iframe[data-preloaded][title="Pagamento do Protocolo Lithium na Hotmart"]')
+    .waitFor();
   assert.equal(await dialog.getAttribute("aria-describedby"), "checkout-provider");
   assert.equal(await dialog.getByText("Pagamento pela Hotmart", { exact: true }).count(), 1);
   await dialog.getByRole("timer", { name: "Tempo restante da promoção" }).waitFor();
@@ -461,15 +475,39 @@ const scrollTo = (page, selector, block = "start") =>
     node.scrollIntoView({ block: at, behavior: "instant" });
   }, block);
 
-test("a blocked checkout SDK can retry inside the modal and the purchase click stays queued", async (t) => {
+test("an early purchase click keeps the modal closed until Hotmart is ready", async (t) => {
+  const v = await visit(t, { consent: false });
+  let releaseFrame;
+  const holdFrame = new Promise((resolve) => {
+    releaseFrame = resolve;
+  });
+  t.after(releaseFrame);
+  await v.context.route("https://pay.hotmart.com/elements?**", async (route) => {
+    await holdFrame;
+    await route.fallback();
+  });
+
+  const button = v.page.locator(CHECKOUT);
+  await button.click({ noWaitAfter: true });
+  await v.page.locator(`${CHECKOUT}[aria-busy="true"]`).waitFor();
+  assert.equal(await v.page.locator("dialog[open]").count(), 0);
+  assert.ok(v.state.requests.every((request) => request.pathname !== CHECKOUT_MODEL));
+
+  releaseFrame();
+  const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
+  await dialog.locator("iframe[data-checkout-loaded]").waitFor();
+  assert.equal(await button.getAttribute("aria-busy"), null);
+});
+
+test("a blocked SDK can retry from the purchase button and the click stays queued", async (t) => {
   const v = await visit(t, { consent: false, holdSdk: true, failCheckout: true });
   await queued(v.page, "viu_dobra");
   await v.page.locator(CHECKOUT).click({ noWaitAfter: true });
-  const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
-  const failure = dialog.getByText("Não foi possível carregar o checkout.");
+  const failure = v.page.getByText("Não foi possível preparar o pagamento.", { exact: false });
   await failure.waitFor();
+  assert.equal(await v.page.locator("dialog[open]").count(), 0);
   const retry = v.page.waitForRequest(HOTMART_SDK);
-  await dialog.getByRole("button", { name: "Tentar novamente" }).click();
+  await v.page.locator(CHECKOUT).click({ noWaitAfter: true });
   await retry;
   await failure.waitFor();
   assert.equal(v.context.pages().length, 1);
