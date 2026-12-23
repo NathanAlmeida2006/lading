@@ -12,7 +12,6 @@ import { isRealEmail } from "./validation.js";
  * @property {boolean} confirmed - Só `true` libera a publicação (o build recusa sem ele).
  * @property {string} source - De onde vieram os valores.
  * @property {string} currency - Símbolo da moeda.
- * @property {string} header - Título da seção.
  * @property {ValueStackItem[]} items - O que a compra inclui (só nomes: nenhum preço avulso é mostrado).
  * @property {string} itemsTitle - Título acima da lista, no lugar de uma marca por item (ex.: "Itens inclusos").
  * @property {{label: string}} connector - Ligação entre a lista e a oferta.
@@ -72,7 +71,7 @@ import { isRealEmail } from "./validation.js";
  * @property {{available: boolean, currency: string, pix: {active: boolean, value: number|string|null, confirmed: boolean}, installmentPlan: string|null, guaranteeDays: number|null, guaranteeConditions: string|null, guaranteeChannel: string|null, bonus: Bonus[], anchoring: PriceAnchor|null}} offer - Condições da oferta.
  * @property {{format: string, channel: string|null, accessMode: string|null, deadline: string|null}} delivery - Como o produto chega ao comprador (RF-L25).
  * @property {{contact: string}} supplier - Contato: aparece no rodapé e nos documentos legais.
- * @property {{url: string, confirmedUrl: boolean, trackingParam: string|null, confirmedParam: boolean}} checkout - Destino único de todos os CTAs.
+ * @property {{url: string, offerCode: string, confirmedUrl: boolean, trackingParam: string|null, confirmedParam: boolean}} checkout - Oferta da Hotmart e destino direto dos CTAs.
  * @property {{id: string|null}} pixel - Pixel da Meta; `null` até o id existir.
  * @property {{id: string|null}} clarity - Microsoft Clarity; `null` até o id existir.
  * @property {{privacyPolicy: string, termsOfUse: string}} legal - Documentos legais.
@@ -104,6 +103,7 @@ const ENV = {
 
 // O prazo da garantia aparece no texto do preço e em `offer.guaranteeDays`: um número só.
 const GARANTIA_DIAS = 7;
+const HOTMART_OFFER_CODE = "bw0pz7t3";
 
 /**
  * Dados comerciais da instância. null indica informação ainda não confirmada.
@@ -118,7 +118,6 @@ export const CONFIG = {
     confirmed: true, // preço à vista confirmado na Hotmart
     source: "checkout da Hotmart; preço confirmado pelo responsável em 19/11/2026",
     currency: "R$",
-    header: "Tudo o que você precisa para mudar de patamar",
     items: [
       { id: "protocolo-hipertrofia", name: "Protocolo Hipertrofia" },
       { id: "protocolo-dieta", name: "Protocolo Dieta para Naturais" },
@@ -180,7 +179,8 @@ export const CONFIG = {
   },
 
   checkout: {
-    url: "https://pay.hotmart.com/Y108171272A?checkoutMode=10", // checkout da Hotmart: único destino de todos os CTAs
+    url: `https://pay.hotmart.com/Y108171272A?checkoutMode=10&off=${HOTMART_OFFER_CODE}`,
+    offerCode: HOTMART_OFFER_CODE,
     confirmedUrl: true,
     trackingParam: "sck", // Hotmart: sck recebe utm_content (ou utm_campaign), ver buildCheckoutUrl
     confirmedParam: true,
@@ -233,10 +233,8 @@ export const PUBLIC_CONTACT = isRealEmail(CONFIG.supplier.contact)
   ? CONFIG.supplier.contact.trim()
   : null;
 
-// O botão de testar a demo aponta para o servidor de app-demo durante o desenvolvimento.
-export const DEMO_ORIGIN = import.meta.env?.DEV
-  ? "http://localhost:5174"
-  : "https://demo.lithium.app.br";
+// O botão e o rastreamento de cliques usam o endereço público da demo.
+export const DEMO_ORIGIN = "https://demo.lithium.app.br";
 
 // O rótulo padrão do CTA: vale para o botão que não traz rótulo próprio (o do vídeo e o do rodapé). Os demais
 // levam o texto da sua seção, em src/content/content.js.

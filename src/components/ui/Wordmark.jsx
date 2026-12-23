@@ -7,9 +7,8 @@ import raw from "../../assets/wordmark.svg?raw";
  *
  * Inline, e não <img>, porque `currentColor` precisa resolver nos dois temas.
  *
- * Ele aparece três vezes (dobra, menu e rodapé) e tem uns 4,7 KB de contornos. A primeira
- * ocorrência carrega o desenho, com um `id`; a segunda (`isReference`) só o aponta com
- * `<use>`, e herda a cor do mesmo jeito.
+ * A dobra carrega os 4,7 KB de contornos com um `id`. O vídeo e o rodapé apontam
+ * para o mesmo desenho com `<use>` (`isReference`) e herdam a cor do mesmo jeito.
  */
 const ID = "wordmark-lithium";
 const viewBox = raw.match(/viewBox="([^"]+)"/)[1];

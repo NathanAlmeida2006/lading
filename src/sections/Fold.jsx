@@ -1,8 +1,8 @@
 import { Thread } from "../components/ui/Thread.jsx";
 import { CoverBackground } from "../components/visuals/CoverBackground.jsx";
-import { Menu } from "../components/layout/Menu.jsx";
 import { Frame } from "../components/ui/Frame.jsx";
 import { Wordmark } from "../components/ui/Wordmark.jsx";
+import { CtaButton } from "../components/ui/CtaButton.jsx";
 import { CONTENT } from "../content/content.js";
 import {
   LAYER,
@@ -20,8 +20,8 @@ const ENTER_CLASS = "animate-reveal motion-reduce:animate-none";
 /**
  * A dobra deixa parte da próxima seção visível quando há espaço. A headline tem duas linhas
  * compostas à mão, encostando nas bordas do container, a segunda só em contorno de fio.
- * A linha “NADA MUDA?” mede cerca de 4,64em com o espaçamento. O tamanho segue a largura
- * da coluna, com 2px de folga para o contorno.
+ * A linha “PERDIDO NA” mede cerca de 4,13em com o espaçamento. O tamanho segue a largura
+ * da coluna, com folga para o contorno.
  *
  * O conteúdo pode ampliar a altura em telas baixas. A entrada é toda CSS, sem esperar o pacote de
  * JavaScript, para o LCP (RNF-L01) não depender da hidratação.
@@ -39,12 +39,8 @@ export function Fold() {
       <CoverBackground />
       <Frame entrance="css" />
 
-      {/* Sem `z-1`: o menu inline (antes de hidratar) abre por `:target` e precisa competir com a página, não com este contexto. */}
-      <div
-        className={`${ENVELOPE} flex-none flex items-center justify-between gap-4 text-silver relative`}
-      >
+      <div className={`${ENVELOPE} relative flex-none`}>
         <Wordmark />
-        <Menu />
       </div>
 
       <div
@@ -52,7 +48,7 @@ export function Fold() {
       >
         <div className="@container flex w-full flex-col gap-4 tela-rasa:gap-3">
           <Thread delay={260} />
-          <h1 className="painel__titulo flex flex-col gap-[0.05em] w-full whitespace-nowrap text-bone font-secondary text-display-xxl [--text-display-xxl:min(calc((100vw-32px)/5),137px)] md:[--text-display-xxl:134px] lg:[--text-display-xxl:min(calc((100vw-96px)/5),212px)] wide:[--text-display-xxl:274px] supports-[width:1cqi]:[--text-display-xxl:calc((100cqi-2px)/4.66)]! [font-size:min(var(--text-display-xxl),15svh)] uppercase tabular-nums">
+          <h1 className="painel__titulo flex flex-col gap-[0.05em] w-full whitespace-nowrap text-bone font-secondary text-display-xxl [--text-display-xxl:min(calc((100vw-32px)/4.5),150px)] md:[--text-display-xxl:145px] lg:[--text-display-xxl:min(calc((100vw-96px)/4.5),226px)] wide:[--text-display-xxl:290px] supports-[width:1cqi]:[--text-display-xxl:calc((100cqi-2px)/4.25)]! [font-size:min(var(--text-display-xxl),15svh)] uppercase tabular-nums">
             <span className={LINE}>
               <span
                 className={`linha__texto block ${LAYER} animate-raise motion-reduce:animate-none`}
@@ -76,6 +72,11 @@ export function Fold() {
         >
           {CONTENT.fold.subheadline.text}
         </p>
+
+        {/* Âncora para a oferta: o Lenis (`anchors: true`) faz a rolagem suave, e sem JS o salto é nativo. */}
+        <div className={`mt-8 tela-rasa:mt-2 w-full xs:w-auto ${ENTER_CLASS} [--delay:100ms]`}>
+          <CtaButton href="#oferta" label={CONTENT.fold.cta} />
+        </div>
       </div>
 
       <div

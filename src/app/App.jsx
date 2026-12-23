@@ -7,6 +7,7 @@ import "../styles/fonts.css";
 import "../styles/tailwind.css";
 
 import { ConsentBanner } from "../components/layout/ConsentBanner.jsx";
+import { CheckoutDialog } from "../components/layout/CheckoutDialog.jsx";
 import { Dock } from "../components/layout/Dock.jsx";
 import { FixedIndex } from "../components/layout/FixedIndex.jsx";
 import { MotionPause } from "../components/visuals/MotionPause.jsx";
@@ -61,10 +62,10 @@ export function App() {
         <Fold />
         <AppShowcase />
         <DemoInvite />
-        <Video />
         <Mirror />
         {SECTIONS_BY_ID["social-vibe"].isPresent && <SocialVibe />}
         {SECTIONS_BY_ID["prova-social"].isPresent && <Proof />}
+        <Video />
         <ValueStack />
         <Objections />
       </main>
@@ -72,6 +73,7 @@ export function App() {
       <LegalFooter />
       <FixedIndex />
       <Dock />
+      <CheckoutDialog />
     </>
   );
 }

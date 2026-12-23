@@ -50,7 +50,7 @@ test("o Social Vibe tem o titulo em duas linhas e os rotulos do mural", () => {
   assert.equal(title.length, 2);
   assert.ok(shortVideos && news);
   const { videos, shorts, newsItem } = CONTENT.vibe;
-  assert.ok(videos.length === 2 && shorts.length === 2 && newsItem.summary.length > 40);
+  assert.ok(videos.length === 1 && shorts.length === 2 && newsItem.summary.length > 40);
   for (const { src } of [...videos, ...shorts, newsItem])
     assert.ok(existsSync(new URL(`../../public${src}`, import.meta.url)), src);
   for (const { avatar } of videos)

@@ -7,16 +7,40 @@ import { chromium } from "playwright-core";
 
 const ORIGIN = "https://lithium.app.br";
 const DEMO = "https://demo.lithium.app.br/";
+const HOTMART_SDK = "https://checkout.hotmart.com/lib/hotmart-checkout-elements.js";
 const ROOT = new URL("../../", import.meta.url);
 const local = (path) => readFile(new URL(path, ROOT));
 const TYPES = { js: "text/javascript", css: "text/css", woff2: "font/woff2" };
 const HOSTS =
-  /^(lithium\.app\.br|([a-z0-9-]+\.)?clarity\.ms|connect\.facebook\.net|www\.facebook\.com|c\.bing\.com|pay\.hotmart\.com|demo\.lithium\.app\.br)$/;
+  /^(lithium\.app\.br|([a-z0-9-]+\.)?clarity\.ms|connect\.facebook\.net|www\.facebook\.com|c\.bing\.com|(?:checkout|pay)\.hotmart\.com|demo\.lithium\.app\.br)$/;
 const CHECKOUT = '#oferta a[data-posicao="oferta"]';
 const ROLL = "#inicio .painel__rodape a";
 let browser;
 let headers;
 let previewHeaders;
+
+const CHECKOUT_STUB = `
+  window.checkoutElements = {
+    init(mode, options) {
+      if (mode !== 'inlineCheckout') throw new Error('Unexpected checkout mode');
+      return {
+        mount(target) {
+          const url = new URL('https://pay.hotmart.com/elements');
+          for (const [key, value] of Object.entries({
+            off: options.offer,
+            checkoutMode: '2',
+            ...options.prefilledInfo,
+            ...options.visibilityOptions
+          })) url.searchParams.append(key, value);
+          const frame = document.createElement('iframe');
+          frame.addEventListener('load', options.onLoad, { once: true });
+          frame.src = url.href;
+          target.append(frame);
+        }
+      };
+    }
+  };
+`;
 
 before(async () => {
   const blocks = (await local("dist/_headers")).toString().trim().split("\n\n");
@@ -51,6 +75,7 @@ async function visit(t, options = {}) {
     consent,
     holdSdk,
     holdCollect,
+    failCheckout,
     hidden,
     viewport = { width: 390, height: 844 },
     reducedMotion = "reduce",
@@ -148,6 +173,12 @@ async function visit(t, options = {}) {
       return script("node_modules/.cache/clarity/clarity.js");
     if (url.hostname === "connect.facebook.net")
       return route.fulfill({ contentType: TYPES.js, body: "" });
+    if (url.href === HOTMART_SDK) {
+      if (failCheckout) return route.abort();
+      return route.fulfill({ contentType: TYPES.js, body: CHECKOUT_STUB });
+    }
+    if (url.hostname === "pay.hotmart.com" && url.pathname === "/elements")
+      return route.fulfill({ contentType: "text/html", body: "<title>checkout Elements</title>" });
     if (url.hostname === "pay.hotmart.com" && holdCollect) return route.fulfill({ status: 204 });
     if (url.hostname === "pay.hotmart.com")
       return route.fulfill({ contentType: "text/html", body: "<title>checkout</title>" });
@@ -303,7 +334,7 @@ test("refusing on the banner: never writes a Clarity cookie, keeps measuring", a
   );
 });
 
-test("checkout: navigates without waiting for analytics, keeps campaign, reports the click", async (t) => {
+test("checkout overlay loads on purchase intent, keeps attribution and returns focus", async (t) => {
   const query = {
     utm_source: "ig",
     utm_medium: "cpc",
@@ -318,6 +349,7 @@ test("checkout: navigates without waiting for analytics, keeps campaign, reports
     query: `?${new URLSearchParams(query)}`,
   });
   await started(v.state);
+  assert.ok(v.state.requests.every((request) => request.href !== HOTMART_SDK));
   assert.equal(new URL(v.page.url()).pathname, "/");
   const navigation = v.page.waitForRequest((r) => r.url().startsWith("https://pay.hotmart.com/"), {
     timeout: 2000,
@@ -326,8 +358,15 @@ test("checkout: navigates without waiting for analytics, keeps campaign, reports
   const url = new URL((await navigation).url());
   for (const [key, value] of Object.entries(query))
     assert.equal(url.searchParams.get(key), value, key);
-  assert.equal(url.pathname, "/Y108171272A");
-  assert.equal(url.searchParams.get("checkoutMode"), "10");
+  assert.equal(url.pathname, "/elements");
+  assert.equal(url.searchParams.get("checkoutMode"), "2");
+  assert.equal(url.searchParams.get("off"), "bw0pz7t3");
+  const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
+  await dialog.getByText("Abrindo o checkout da Hotmart…").waitFor({ state: "hidden" });
+  assert.equal(new URL(v.page.url()).origin, ORIGIN);
+  await dialog.getByRole("button", { name: "Fechar checkout" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await v.page.locator(`${CHECKOUT}:focus`).waitFor();
   await leave(v);
   assert.ok(hasEvent(v.state, "clicou_checkout"));
   assert.ok(hasTag(v.state, "posicao_cta", "oferta"));
@@ -368,12 +407,17 @@ const scrollTo = (page, selector, block = "start") =>
     node.scrollIntoView({ block: at, behavior: "instant" });
   }, block);
 
-test("SDK pending: checkout opens in another tab and the call stays queued", async (t) => {
-  const v = await visit(t, { consent: false, holdSdk: true });
+test("a blocked checkout SDK leaves the direct offer available and the click stays queued", async (t) => {
+  const v = await visit(t, { consent: false, holdSdk: true, failCheckout: true });
   await queued(v.page, "viu_dobra");
-  const popup = v.context.waitForEvent("page");
   await v.page.locator(CHECKOUT).click({ noWaitAfter: true });
-  await (await popup).waitForURL(/^https:\/\/pay\.hotmart\.com\//);
+  const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
+  await dialog.getByText("Não foi possível carregar o checkout.", { exact: false }).waitFor();
+  const popup = v.context.waitForEvent("page");
+  await dialog.getByRole("link", { name: "Abrir na Hotmart" }).click();
+  const tab = await popup;
+  await tab.waitForURL(/^https:\/\/pay\.hotmart\.com\/Y108171272A\?/);
+  assert.equal(new URL(tab.url()).searchParams.get("off"), "bw0pz7t3");
   await queued(v.page, "clicou_checkout");
   assert.equal(new URL(v.page.url()).host, "lithium.app.br");
   assert.equal(await v.page.locator(CHECKOUT).getAttribute("target"), null);

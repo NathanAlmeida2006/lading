@@ -7,7 +7,6 @@ import { CONFIG } from "../infra/config.js";
 
 /**
  * @typedef PresentableValueStack A pilha de valor pronta para a tela: todo valor já formatado.
- * @property {string} header - Título da seção.
  * @property {{id: string, name: string}[]} items - O que a compra inclui.
  * @property {string} itemsTitle - Título acima da lista.
  * @property {string} currency - Símbolo da moeda.
@@ -59,7 +58,6 @@ export const formatReais = (amount) =>
 export function buildPresentableValueStack(block) {
   if (!block || listValueStackErrors(block).length) return null;
   return {
-    header: block.header,
     items: block.items.map(({ id, name }) => ({ id, name })),
     itemsTitle: block.itemsTitle,
     currency: block.currency,

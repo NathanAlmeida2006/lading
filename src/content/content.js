@@ -40,13 +40,13 @@ import { formatReais } from "./valueStack.js";
 
 /**
  * @typedef Content O texto público das seções.
- * @property {{label: string, highlights: {valor: number|null, label: string}[], headline: {lines: string[]}, promise: {text: string}, subheadline: {text: string}}} fold - `promise` alimenta o take 1 do vídeo.
+ * @property {{label: string, highlights: {valor: number|null, label: string}[], headline: {lines: string[]}, promise: {text: string}, subheadline: {text: string}, cta: string}} fold - `promise` alimenta o take 1 do vídeo.
  * @property {{weeks: number, requiredSessions: number, optionalSessions: number}} mechanism
  * @property {{label: string}} intro
  * @property {{text: string, cta: string}} dock
  * @property {{label: string, title: string, sub: string, cta: string, cards: MirrorCard[]}} mirror
  * @property {{title: string, animation: string}} demo - Só para o leitor de tela: o nome da seção e o que a animação mostra.
- * @property {{title: string, text: string, cta: string}} demoInvite - O convite para testar a demo, logo depois da animação.
+ * @property {{title: [string, string], text: string, cta: string}} demoInvite - O convite para testar a demo, logo depois da animação.
  * @property {{label: string, title: [string, string], assessment: {note: number, max: number}|null, testimonials: {src: string|null, alt: string}[]}} proof - Um item por print de cliente: `src` é o arquivo (`null` = vaga/placeholder) e `alt`, a transcrição; só o que CONFIG traz publicável (validation.js), e `avaliacao` é `null` sem nota publicável.
  * @property {{title: string[], shortVideos: string, news: string, open: string, videos: (VibeCard & {avatar: string})[], shorts: VibeCard[], newsItem: VibeCard & {summary: string}}} vibe
  * @property {{numbers: MapNumber[], closingLines: string[]}} video
@@ -83,11 +83,12 @@ const GUARANTEE_DAYS = CONFIG.offer.guaranteeDays;
 export const CONTENT = {
   fold: {
     label: "hipertrofia · natural",
-    headline: { lines: ["Treina e", "nada muda?"] },
+    headline: { lines: ["PERDIDO NA", "ACADEMIA?"] },
     promise: { text: CORE_PROMISE },
     subheadline: {
-      text: "Organize seu treino, dieta e sono com um método de 12 semanas feito pra quem treina natural.",
+      text: "Organize seu treino, dieta e sono com um método de 12 semanas feito pra quem quer resultado.",
     },
+    cta: "Saiba mais",
     // Duas frases curtas na barra da base da dobra: o número em destaque e o que ele conta.
     highlights: [
       { valor: 3, label: "protocolos" },
@@ -99,24 +100,22 @@ export const CONTENT = {
   dock: { text: "Tenha acesso ao seu Lithium Vitalício", cta: "Garantir acesso" },
   mirror: {
     label: "o choque de realidade",
-    title: "Mais 6 meses treinando para continuar invisível?",
-    sub: "A diferença entre quem só frequenta academia e quem muda de físico está no sistema.",
+    title: "Em seis meses você terá resultados",
+    sub: "Garanta mudanças tanto no seu físico como no seu mental",
     cta: `Quero meu protocolo de ${MECHANISM.weeks} semanas`,
     cards: [
       // imagem: tela do app Lithium
       {
-        title: "Da teoria inútil ao passo a passo no bolso",
+        title: "Resultados reais no seu bolso",
         src: "/images/image1.webp",
-        after:
-          "Chega de PDF perdido no celular: abra o app e execute 3 fases claras (Aprender, Construir e Consolidar), com propósito em cada série.",
+        after: "Esqueça PDFs. Abra o app na academia, siga 3 fases e evolua a cada série.",
         backing: "Execução guiada",
       },
       // imagem: Semana Verde e Semana Amarela
       {
-        title: "Da semana perdida ao Plano de Retorno",
+        title: "A rotina apertou?",
         src: "/images/image2.webp",
-        after:
-          "Faltou na academia e bateu vontade de largar tudo? O sistema de Semana Verde e Semana Amarela recalibra seu ritmo automaticamente. Você cai, ajusta e não volta para a estaca zero.",
+        after: "O app recalibra seu ritmo na hora para você retomar sem culpa.",
         backing: "Blindado contra falhas",
       },
     ],
@@ -127,8 +126,8 @@ export const CONTENT = {
       "Animação do app Lithium: no Treino A, a carga é ajustada, cada série é marcada e o descanso começa a contar.",
   },
   demoInvite: {
-    title: "Agora é a sua vez",
-    text: "Veja na prática como funciona o único controle de treino que te faz evoluir toda semana, sem cadastro.",
+    title: ["Agora é", "a sua vez"],
+    text: "Teste nossa demonstração agora, sem nenhum tipo de cadastro",
     cta: "Testar a demo grátis",
   },
   // Prova social: o rótulo e o título são copy daqui; os prints e a nota vêm de CONFIG, só os publicáveis (validation.js).
@@ -171,32 +170,24 @@ export const CONTENT = {
         position: "object-[50%_25%]",
         avatar: "/images/icon6.webp",
       },
-      {
-        title: "Um toque e o vídeo abre no YouTube, em outra aba, fora do app",
-        source: "Você volta ao treino quando quiser",
-        src: "/images/vibe-2.webp",
-        position: "object-[50%_20%]",
-        avatar: "/images/icon7.webp",
-      },
     ],
     shorts: [
       {
-        title: "Shorts para ver entre uma série e outra",
+        title: "Entre as séries",
         source: "Role de lado",
         src: "/images/vibe-3.webp",
         position: "object-[40%_50%]",
       },
       {
-        title: "Treino em 30 segundos, sem se perder na rede social",
+        title: "Treino Personalizado",
         source: "Abre fora do app",
         src: "/images/vibe-4.webp",
         position: "object-[50%_50%]",
       },
     ],
     newsItem: {
-      title: "As notícias do fisiculturismo, sem abrir a rede social",
-      summary:
-        "O mural reúne vídeos, Shorts e manchetes num só lugar. Você vê o que importa, abre o que quiser e volta pro treino com a cabeça no jogo.",
+      title: "As notícias do fisiculturismo",
+      summary: "Vídeos, Shorts e manchetes num só lugar para você se atualizar rápido",
       source: "Notícias · abre fora do app",
       src: "/images/vibe-5.webp",
       position: "object-[50%_30%]",
@@ -219,20 +210,20 @@ export const CONTENT = {
   footer: { tagline: "O básico bem feito, provado, sem mágica." },
   objections: [
     {
-      question: "Por que tão barato? Tem pegadinha ou mensalidade escondida?",
+      question: "Por que tão barato? Tem pegadinha?",
       answer: `Nenhuma pegadinha. Você paga ${INSTALLMENTS} (ou ${PRICE} à vista) numa compra única e o acesso é vitalício. Sem assinatura sugando seu cartão todo mês. Dividido pelas ${MECHANISM.weeks} semanas, o à vista sai por ${formatPrice(Math.round((price / MECHANISM.weeks) * 100) / 100)} por semana, ou ${formatPrice(Math.round((price / TOTAL_SESSIONS) * 100) / 100)} por treino.`,
     },
     {
-      question: "Eu trabalho ou estudo e não tenho tempo de morar na academia. Funciona para mim?",
+      question: "Tenho pouco tempo. Funciona pra mim?",
       answer: `Foi feito exatamente para isso. Você precisa de apenas ${MECHANISM.requiredSessions} sessões cirúrgicas de 60 a 75 minutos por semana (com ${MECHANISM.optionalSessions} sessão extra opcional a partir da semana 5). Natural não cresce com 2 horas de treino junk volume; cresce com intensidade e recuperação.`,
     },
     {
-      question: "Sou natural e já treino há meses sem ver resultado. Serve para mim?",
+      question: "Sou natural sem resultados. Serve?",
       answer:
         "Serve principalmente para quem já treina, mas ainda não encontrou uma estrutura consistente de treino, alimentação e recuperação.",
     },
     {
-      question: "E se eu falhar uma semana por causa de prova, trabalho ou imprevisto?",
+      question: "E se eu falhar uma semana de treino?",
       answer:
         "Todo app comum quebra sua sequência e faz você desistir. O Lithium mede progresso por semana fechada e ativa o Plano de Retorno (Semana Verde e Semana Amarela) para você retomar o ritmo sem jogar fora o que construiu.",
     },

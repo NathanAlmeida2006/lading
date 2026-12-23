@@ -3,7 +3,6 @@ import { Wordmark } from "../../components/ui/Wordmark.jsx";
 import { watchPlayback } from "./playback.js";
 import { scheduleLoop } from "./schedule.js";
 import { STAGES } from "./timing.js";
-import { BLOCK } from "../../app/ui.js";
 import { trackVideoStart } from "../../infra/instrumentation.js";
 
 /**
@@ -24,13 +23,10 @@ export function Video() {
     let isActive = false;
     /** @type {(() => void)|undefined} */
     let cancelLoop;
-    /** @type {ReturnType<typeof setTimeout>|undefined} */
-    let warmUpTimer;
     const stop = () => {
       isActive = false;
       cancelLoop?.();
       cancelLoop = undefined;
-      clearTimeout(warmUpTimer);
     };
     const unwatch = watchPlayback(preview.current, (shouldPlay) => {
       if (!shouldPlay) {
@@ -44,9 +40,8 @@ export function Video() {
         .then((module) => {
           if (!isActive || cancelLoop) return;
           setStageModule(module);
-          module.prepareModels();
+          module.prepareAssets();
           cancelLoop = scheduleLoop(setFrame);
-          warmUpTimer = setTimeout(module.warmUpFluid, 800);
           trackVideoStart();
         })
         .catch(() => {
@@ -65,22 +60,21 @@ export function Video() {
     <section
       id="video"
       aria-label="Vídeo do aplicativo"
-      className={`${BLOCK} flex flex-col items-center [--k:0.8] md:[--k:0.7]`}
+      className="relative overflow-clip bg-void text-bone border-t border-line"
     >
+      {/* As cenas usam a altura visível da prévia como referência para a tipografia (cqh). */}
       <div
         ref={preview}
-        className="relative isolate overflow-clip rounded-card border border-line w-[calc(100vw*var(--k))] h-[calc(100svh*var(--k))]"
+        className="relative isolate overflow-clip h-[62.5svh] [container-type:size]"
         aria-hidden="true"
       >
-        <div className="absolute left-0 top-0 w-screen h-svh origin-top-left scale-(--k) bg-void">
+        <div className="absolute inset-0 bg-void">
           {(!frame || frame.stage === STAGES.hook) && (
-            <div
-              className={`absolute inset-0 grid place-items-center ${frame ? "bg-accent text-void" : "text-bone"}`}
-            >
+            <div className="absolute inset-0 grid place-items-center text-bone">
               <Wordmark className="block w-[min(60vw,560px)]" isReference />
             </div>
           )}
-          {frame && Stage && <Stage {...frame} />}
+          {frame && Stage && <Stage {...frame} key={frame.origin} />}
         </div>
       </div>
     </section>

@@ -13,14 +13,13 @@ import { getPublishableTestimonials } from "../infra/validation.js";
 
 /**
  * Ordem do DOM (o prerender confere). As etapas mantêm a numeração dos eventos de alcance.
- * App, convite da demo e vídeo continuam a dobra (etapa 1) e ficam fora do índice.
+ * App, convite da demo e vídeo têm alcance suplementar na etapa 1 e ficam fora do índice.
  * @type {Section[]}
  */
 export const SECTIONS = [
   { id: "inicio", canonicalStage: 1, label: "Dobra", isPresent: true },
   { id: "app", canonicalStage: 1, label: "O app por dentro", isPresent: true, outOfIndex: true },
   { id: "demo", canonicalStage: 1, label: "Convite da demo", isPresent: true, outOfIndex: true },
-  { id: "video", canonicalStage: 1, label: "Vídeo", isPresent: true, outOfIndex: true },
   { id: "espelho", canonicalStage: 2, label: "Espelho", isPresent: true },
   {
     id: "social-vibe",
@@ -38,6 +37,7 @@ export const SECTIONS = [
     absenceReason:
       "Nenhum print de cliente com origem, autorização e aprovação registradas (CONFIG.testimonials).",
   },
+  { id: "video", canonicalStage: 1, label: "Vídeo", isPresent: true, outOfIndex: true },
   {
     id: "amostra",
     canonicalStage: 6,

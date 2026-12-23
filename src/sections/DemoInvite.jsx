@@ -1,47 +1,67 @@
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { CONTENT } from "../content/content.js";
 import { DEMO_ORIGIN } from "../infra/config.js";
 import { useCampaignParams } from "../infra/instrumentation.js";
 import { CtaButton } from "../components/ui/CtaButton.jsx";
-import { revealLineMask, reveal, useMotion } from "../sensory/index.js";
-import { BLOCK, ENVELOPE, HEADING_GAP, MASK, SECTION_GAP } from "../app/ui.js";
+import { useStoppable } from "../components/ui/useStoppable.js";
+import { DemoPreview } from "../components/visuals/DemoPreview.jsx";
+import { isPaused, subscribeToPause } from "../sensory/pause.js";
+import { isMotionReduced, subscribeToMotionPreference } from "../sensory/tokens.js";
+import { BLOCK, ENVELOPE, GRID_12, HEADING_GAP, SECTION_GAP } from "../app/ui.js";
 
 const { title, text, cta } = CONTENT.demoInvite;
+const serverSnapshot = () => false;
 
 /**
  * O convite logo depois da animação: quem viu o treino sendo registrado vai testar a demo.
- * @returns {JSX.Element} A seção curta, com título, texto e o botão da demo.
+ * @returns {JSX.Element} O cartaz com a chamada da demo e a navegação pelas trilhas.
  */
 export function DemoInvite() {
-  const root = useRef(null);
+  const preview = useRef(/** @type {HTMLDivElement|null} */ (null));
+  const { isSeen } = useStoppable(preview);
+  const isPausedNow = useSyncExternalStore(subscribeToPause, isPaused, serverSnapshot);
+  const isReduced = useSyncExternalStore(
+    subscribeToMotionPreference,
+    isMotionReduced,
+    serverSnapshot,
+  );
+  const shouldPlay = isSeen && !isPausedNow && !isReduced;
   // A compra também abre de dentro da demo: ela recebe a campanha para o checkout não perder a origem.
   const campaign = new URLSearchParams(useCampaignParams()).toString();
 
-  useMotion(() => {
-    const node = root.current;
-    if (!node) return;
-    revealLineMask(node.querySelector("h2"), { delay: 60 });
-    reveal(node.querySelector("p"), { delay: 200 });
-  }, []);
-
   return (
-    <section id="demo" className={BLOCK} ref={root}>
-      <div className={`${ENVELOPE} flex flex-col items-center text-center ${SECTION_GAP}`}>
-        <header className={`flex flex-col items-center ${HEADING_GAP}`}>
+    <section id="demo" className={`${BLOCK} isolate`} aria-labelledby="demo-invite-title">
+      <div
+        className={`${ENVELOPE} relative z-1 grid ${SECTION_GAP} ${GRID_12} py-3 md:py-6 lg:items-center lg:py-8`}
+      >
+        <header className={`flex min-w-0 flex-col items-start ${HEADING_GAP} lg:col-[1/span_5]`}>
           <h2
-            className={`font-secondary text-display uppercase text-balance text-bone ${MASK}`}
-            data-revelar
+            id="demo-invite-title"
+            className="font-secondary text-h1 text-balance uppercase [--text-h1:51.2px] lg:text-display lg:[--text-display:clamp(48px,6.2vw,89.6px)]"
           >
-            {title}
+            {title.join(" ")}
           </h2>
-          <p
-            className="max-w-[44ch] font-tertiary text-body text-pretty text-silver lg:text-body-lg"
-            data-revelar
-          >
+          <p className="max-w-prose font-tertiary text-body text-pretty text-silver lg:text-body-lg">
             {text}
           </p>
+          <CtaButton label={cta} href={`${DEMO_ORIGIN}/${campaign && `?${campaign}`}`} />
         </header>
-        <CtaButton label={cta} href={`${DEMO_ORIGIN}/${campaign && `?${campaign}`}`} />
+
+        <div
+          ref={preview}
+          role="img"
+          aria-label="Prévia dos mapas das trilhas de Hipertrofia, Dieta e Sono no app Lithium"
+          className="relative aspect-4/3 min-h-56 min-w-0 overflow-clip bg-void sm:aspect-16/10 lg:col-[6/-1]"
+        >
+          <img
+            src="/images/app-trilha.webp"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 size-full object-cover object-[center_20%]"
+          />
+          {shouldPlay && <DemoPreview scene="tracks" canPlay />}
+        </div>
       </div>
     </section>
   );

@@ -39,7 +39,7 @@ export function Mirror() {
       <div className={`${ENVELOPE} relative z-1 grid ${SECTION_GAP} ${GRID_12} lg:items-start`}>
         <header className={`flex flex-col ${HEADING_GAP} lg:col-[1/span_5] lg:sticky lg:top-12`}>
           <h2
-            className={`titulo text-bone font-secondary text-h1 uppercase lg:text-display [--text-h1:51.2px] lg:[--text-display:clamp(48px,6.2vw,89.6px)] ${MASK}`}
+            className={`titulo text-bone font-secondary text-h1 text-balance uppercase lg:text-display [--text-h1:51.2px] lg:[--text-display:clamp(48px,6.2vw,89.6px)] ${MASK}`}
             data-revelar
           >
             {CONTENT.mirror.title}
@@ -59,12 +59,12 @@ export function Mirror() {
                 className="carta isolate flex flex-col gap-4 p-3 md:p-4 rounded-card border border-line bg-surface-1"
                 key={card.title}
               >
-                <div className="relative">
+                <div className="relative aspect-4/3">
                   <CardImage
                     src={card.src}
                     sizes={SIZES}
                     isDimmed={!card.src}
-                    className={`aspect-16/10 rounded-detail${card.src ? " brightness-60" : ""} ${card.position ?? ""}`}
+                    className={`absolute inset-0 rounded-detail${card.src ? " brightness-60" : ""} ${card.position ?? ""}`}
                   />
                   <span
                     className="absolute left-3 top-3 px-3 py-1 rounded-full bg-void border border-line-strong text-bone font-tertiary text-mono-reg tabular-nums"
@@ -77,8 +77,7 @@ export function Mirror() {
                   </span>
                 </div>
                 <div className="flex flex-col gap-2 px-2 pb-2">
-                  {/* Mobile: uma linha só. O maior título mede ~14x o corpo (medido), e a largura útil do card e a tela menos 74px; do lg em diante quebra normal. */}
-                  <h3 className="text-bone font-secondary text-h3-large [--text-h3-large:min(24px,calc((100vw-74px)/14.4))] whitespace-nowrap uppercase tracking-normal lg:whitespace-normal lg:text-h2-large">
+                  <h3 className="text-bone font-secondary text-h3-large [--text-h3-large:min(24px,calc((100vw-74px)/14.4))] text-balance uppercase tracking-normal lg:text-h2-large">
                     {card.title}
                   </h3>
                   <p className="max-w-prose text-pretty text-silver font-tertiary text-body lg:text-body-lg">

@@ -11,7 +11,7 @@ import { CONFIG } from "../../src/infra/config.js";
 // Bloco válido de partida; cada teste troca só o campo que quer examinar.
 const blocoValido = (extra = {}) => ({
   active: true,
-  header: "Veja tudo que você terá direito",
+  itemsTitle: "Itens inclusos",
   items: [{ id: "a", name: "A" }],
   currency: "R$",
   connector: { label: "Vitalício" },

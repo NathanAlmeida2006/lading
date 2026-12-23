@@ -1,10 +1,10 @@
 import { useRef } from "react";
 import { CtaButton } from "../components/ui/CtaButton.jsx";
-import { revealLineMask, reveal, revealInCascade, useMotion } from "../sensory/index.js";
+import { reveal, revealInCascade, useMotion } from "../sensory/index.js";
 import { isMotionReduced } from "../sensory/tokens.js";
 import { READY_VALUE_STACK } from "../content/valueStack.js";
 import { CONTENT } from "../content/content.js";
-import { BLOCK, ENVELOPE, MASK, SECTION_GAP } from "../app/ui.js";
+import { BLOCK, ENVELOPE, SECTION_GAP } from "../app/ui.js";
 
 // Traços 24x24 (estilo Lucide) por id de item; id sem ícone fica sem marca.
 const ICONS = {
@@ -46,7 +46,6 @@ export function ValueStack() {
     if (isMotionReduced()) return;
     const node = root.current;
     if (!node) return;
-    revealLineMask(node.querySelector(".titulo"), { delay: 60 });
     reveal(node.querySelector(".pilha__lista"));
     revealInCascade(node.querySelectorAll(".pilha__itens > li"), { interval: 50 });
     reveal(node.querySelector(".pilha__conector"));
@@ -54,7 +53,6 @@ export function ValueStack() {
   }, []);
 
   if (!READY_VALUE_STACK) return null;
-  const { header } = READY_VALUE_STACK;
 
   return (
     <section
@@ -65,16 +63,6 @@ export function ValueStack() {
     >
       <div className={`${ENVELOPE} relative z-1`}>
         <div className={`mx-auto flex min-w-0 max-w-[65ch] flex-col ${SECTION_GAP}`}>
-          <header>
-            <h2
-              id="oferta-titulo"
-              className={`titulo font-secondary text-h1 uppercase text-center text-balance color-vivid lg:text-display lg:[--text-display:42px] [&_[data-line]]:pt-[0.12em] ${MASK}`}
-              data-revelar
-            >
-              {header}
-            </h2>
-          </header>
-
           <ValueStackCard stackData={READY_VALUE_STACK} />
 
           <div className={`chamada flex flex-col items-center ${SECTION_GAP}`} data-revelar>
@@ -101,9 +89,12 @@ function ValueStackCard({ stackData }) {
       className="pilha__lista relative rounded-dialog border border-line bg-surface-1 p-4 md:p-6 lg:p-8"
       data-revelar
     >
-      <h3 className="pb-3 text-center border-b-2 border-accent text-bone font-secondary text-h2 [--text-h2:31.2px] uppercase">
+      <h2
+        id="oferta-titulo"
+        className="pb-3 text-center border-b-2 border-accent text-bone font-secondary text-h2 [--text-h2:31.2px] uppercase"
+      >
         {itemsTitle}
-      </h3>
+      </h2>
       <ol className="pilha__itens" role="list">
         {items.map((item) => (
           <li
@@ -206,32 +197,49 @@ const SEAL_ICONS = {
 function Guarantee() {
   const { title, text, seals } = CONTENT.offer.guarantee;
   return (
-    <div className="pilha__garantia flex w-full flex-col gap-3 rounded-card border border-line bg-surface-1 p-4 md:p-6">
-      <div className="flex items-center gap-4">
-        <svg
-          className="shrink-0 size-8 text-accent"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+    <section
+      aria-labelledby="garantia-titulo"
+      className="pilha__garantia w-full overflow-clip rounded-card border border-line border-t-2 border-t-accent bg-surface-1"
+    >
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-4 px-4 py-5 sm:gap-x-4 sm:p-6">
+        <div
+          className="grid size-11 place-items-center rounded-control border border-accent/30 bg-accent/10 text-accent sm:size-12"
           aria-hidden="true"
         >
-          <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-          <path d="m9 12 2 2 4-4" />
-        </svg>
-        {/* Uma linha só: o título mede ~14,4x o corpo (medido) e a largura útil é a tela menos 122px (envelope, padding, ícone). */}
-        <h3 className="min-w-0 text-bone font-secondary text-h3 [--text-h3:min(20px,calc((100vw-122px)/14.6))] whitespace-nowrap uppercase">
+          <svg
+            className="size-6"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </div>
+        <h3
+          id="garantia-titulo"
+          className="font-secondary text-h2 text-pretty text-bone uppercase sm:text-h2-large"
+        >
           {title}
         </h3>
+        <p className="col-span-full font-tertiary text-body text-pretty text-silver sm:col-[2/-1]">
+          {text}
+        </p>
       </div>
-      <p className="text-silver font-tertiary text-body text-pretty">{text}</p>
-      <ul className="flex flex-col gap-3 pt-3 border-t border-line" role="list">
+      <ul
+        className="grid divide-y divide-line border-t border-line bg-void/45 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        role="list"
+      >
         {seals.map(({ icon, text: seal }) => (
-          <li key={icon} className="flex items-center gap-3 text-bone font-tertiary text-body">
+          <li
+            key={icon}
+            className="flex min-w-0 items-center gap-3 px-4 py-3 font-tertiary text-caption font-medium text-bone"
+          >
             <svg
-              className="shrink-0 size-6 text-accent"
+              className="size-5 shrink-0 text-silver"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -246,6 +254,6 @@ function Guarantee() {
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

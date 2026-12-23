@@ -5,7 +5,7 @@ import { CONTENT } from "../../src/content/content.js";
 import { CONFIG } from "../../src/infra/config.js";
 
 const answer = (question) => CONTENT.objections.find((o) => o.question === question)?.answer ?? "";
-const PRECO = answer("Por que tão barato? Tem pegadinha ou mensalidade escondida?");
+const PRECO = answer("Por que tão barato? Tem pegadinha?");
 
 test("resposta de preco traz o parcelado 3x de R$ 28,55 e o a vista R$ 79,99", () => {
   assert.ok(PRECO.includes("3x de R$ 28,55 (ou R$ 79,99 à vista)"));

@@ -68,8 +68,9 @@ test("CSP tem frame-ancestors exatamente 'none'", () => {
   assert.deepEqual(fontes("frame-ancestors"), ["'none'"]);
 });
 
-test("only same-origin documents can be framed, and only the workout preview allows it", () => {
-  assert.deepEqual(fontes("frame-src"), ["'self'"]);
+test("only same-origin frames and the Hotmart checkout can load in the landing", () => {
+  assert.deepEqual(fontes("frame-src"), ["'self'", "https://pay.hotmart.com"]);
+  assert.ok(scriptSrc.includes("https://checkout.hotmart.com/lib/hotmart-checkout-elements.js"));
   const preview = blocos["/workout-preview/*"];
   assert.ok(preview.includes("! Content-Security-Policy"));
   assert.ok(preview.includes("! X-Frame-Options"));

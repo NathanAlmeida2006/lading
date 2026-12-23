@@ -1,66 +1,13 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { CONTENT } from "../content/content.js";
 import { useStoppable } from "../components/ui/useStoppable.js";
 import { Rails } from "../components/visuals/Rails.jsx";
+import { DemoPreview } from "../components/visuals/DemoPreview.jsx";
 import { isPaused, subscribeToPause } from "../sensory/pause.js";
 import { isMotionReduced, subscribeToMotionPreference } from "../sensory/tokens.js";
 import { BLOCK, ENVELOPE } from "../app/ui.js";
 
-// A demo é desenhada na largura de um celular e encolhe até caber no aparelho.
-const PHONE_WIDTH = 390;
-const PREVIEW_URL = "/workout-preview/index.html#/anotar/treino";
-
 const serverSnapshot = () => false;
-
-/** @param {HTMLIFrameElement|null} frame */
-function startPreview(frame) {
-  frame?.contentWindow?.postMessage("lithium-workout-preview-init", window.location.origin);
-}
-
-/**
- * A ficha e o piloto originais são arquivos estáticos da landing, em `public/workout-preview`.
- * O quadro mantém os estilos e a rolagem interna da ficha separados da página.
- * @param {{canPlay: boolean}} props - Liga apenas o roteiro, que roda dentro da ficha.
- * @returns {JSX.Element} A ficha original no quadro.
- */
-function DemoAnimation({ canPlay }) {
-  const frame = useRef(null);
-  const [scale, setScale] = useState(1);
-
-  useEffect(() => {
-    // O documento pode ter carregado antes da hidratação da landing.
-    if (canPlay) startPreview(frame.current);
-  }, [canPlay]);
-
-  useEffect(() => {
-    const observer = new ResizeObserver(([{ contentRect }]) =>
-      setScale(contentRect.width / PHONE_WIDTH),
-    );
-    observer.observe(frame.current.parentElement);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <iframe
-      ref={frame}
-      src={PREVIEW_URL}
-      loading="lazy"
-      onLoad={(event) => {
-        if (canPlay) startPreview(event.currentTarget);
-      }}
-      title="Animação do Treino A"
-      aria-hidden="true"
-      tabIndex={-1}
-      inert
-      className="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
-      style={{
-        width: PHONE_WIDTH,
-        height: `${100 / scale}%`,
-        transform: `scale(${scale})`,
-      }}
-    />
-  );
-}
 
 /**
  * O app por dentro: a ficha fica visível mesmo com a reprodução pausada.
@@ -68,6 +15,8 @@ function DemoAnimation({ canPlay }) {
  */
 export function AppShowcase() {
   const root = useRef(null);
+  const phone = useRef(/** @type {HTMLDivElement|null} */ (null));
+  const tiltLayer = useRef(/** @type {HTMLDivElement|null} */ (null));
   const { isInView } = useStoppable(root);
   const isPausedNow = useSyncExternalStore(subscribeToPause, isPaused, serverSnapshot);
   const isReduced = useSyncExternalStore(
@@ -76,6 +25,57 @@ export function AppShowcase() {
     serverSnapshot,
   );
   const canPlay = !isPausedNow && !isReduced;
+
+  useEffect(() => {
+    const device = phone.current;
+    const layer = tiltLayer.current;
+    if (!canPlay || !device || !layer) return;
+
+    let frame = 0;
+    const updateTilt = () => {
+      frame = 0;
+      // Medir a caixa fixa evita que a própria inclinação altere a referência da rolagem.
+      const { top, height } = device.getBoundingClientRect();
+      const offset = (top + height / 2) / window.innerHeight - 0.5;
+      // A tela fica frontal na faixa central, onde o visitante acompanha o treino.
+      const progress = Math.min(1, Math.max(0, (Math.abs(offset) - 0.1) / 0.4));
+      const angle = Math.sign(offset) * 10 * progress ** 2 * (3 - 2 * progress);
+      layer.style.transform = angle ? `perspective(1400px) rotateX(${angle}deg)` : "";
+    };
+    const scheduleTilt = () => {
+      if (!frame) frame = requestAnimationFrame(updateTilt);
+    };
+    const stopTrackingScroll = () => {
+      window.removeEventListener("scroll", scheduleTilt);
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
+
+    // A margem antecipa a pose antes de o aparelho aparecer. Ao sair dela, conservamos
+    // a última pose e paramos de medir, sem voltar bruscamente à posição frontal.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          window.addEventListener("scroll", scheduleTilt, { passive: true });
+          scheduleTilt();
+        } else {
+          stopTrackingScroll();
+        }
+      },
+      { rootMargin: "160px 0px" },
+    );
+    observer.observe(device);
+    window.addEventListener("resize", scheduleTilt);
+    window.addEventListener("pageshow", scheduleTilt);
+    updateTilt();
+    return () => {
+      observer.disconnect();
+      stopTrackingScroll();
+      window.removeEventListener("resize", scheduleTilt);
+      window.removeEventListener("pageshow", scheduleTilt);
+      layer.style.removeProperty("transform");
+    };
+  }, [canPlay]);
 
   return (
     <section ref={root} id="app" className={`${BLOCK} isolate`} aria-labelledby="demo-title">
@@ -86,12 +86,44 @@ export function AppShowcase() {
         </h2>
         {/* Os trilhos das pontas correm nas bordas da coluna: no celular, o aparelho fica 24px para dentro deles. */}
         <div
+          ref={phone}
           role="img"
           aria-label={CONTENT.demo.animation}
-          className="mx-auto w-[calc(100%-var(--space-7))] max-w-102 rounded-[36px] border border-line-strong bg-surface-1 p-2 shadow-2xl"
+          className="relative mx-auto aspect-[390/820] w-[calc(100%-var(--space-7))] max-w-102 supports-[width:1svh]:max-w-[min(calc(var(--spacing)*102),37svh)] lg:supports-[width:1svh]:max-w-[min(calc(var(--spacing)*102),43svh)]"
         >
-          <div className="relative aspect-[390/844] max-h-[75svh] w-full overflow-hidden rounded-[28px] bg-void">
-            <DemoAnimation key={canPlay ? "playing" : "still"} canPlay={canPlay} />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-4 -bottom-2 h-8 rounded-full bg-black/65 blur-lg"
+          />
+          <div ref={tiltLayer} className="absolute inset-0">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[12%/5.7%] border border-silver/25 bg-linear-to-br from-line-strong via-surface-2 to-line-strong"
+            >
+              <span className="absolute top-[14%] -left-0.5 h-[3%] w-0.5 rounded-l-sm bg-line-strong" />
+              <span className="absolute top-[20%] -left-0.5 h-[5.5%] w-0.5 rounded-l-sm bg-line-strong" />
+              <span className="absolute top-[27%] -left-0.5 h-[5.5%] w-0.5 rounded-l-sm bg-line-strong" />
+              <span className="absolute top-[23%] -right-0.5 h-[8%] w-0.5 rounded-r-sm bg-line-strong" />
+              <div className="absolute inset-px rounded-[11.8%/5.6%] border border-silver/20 bg-black" />
+            </div>
+            {/* O recorte e o indicador usam o mesmo fundo da ficha para dar continuidade ao vidro. */}
+            <div className="absolute inset-x-[2.25%] inset-y-[1.07%] grid grid-rows-[6%_minmax(0,1fr)_2.8%] overflow-hidden rounded-[10.4%/4.9%] bg-void">
+              <div aria-hidden="true" className="grid place-items-center">
+                <span className="relative h-[56%] w-[28%] rounded-full border border-line/60 bg-black">
+                  <span className="absolute top-1/2 right-[12%] aspect-square h-1/3 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,var(--silver),var(--surface-2)_42%,var(--void)_75%)]" />
+                </span>
+              </div>
+              <div className="relative min-w-0 overflow-hidden">
+                <DemoPreview
+                  key={canPlay ? "playing" : "still"}
+                  scene="workout"
+                  canPlay={canPlay}
+                />
+              </div>
+              <div aria-hidden="true" className="grid place-items-center">
+                <span className="h-[15%] w-[31%] rounded-full bg-bone/65" />
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -7,6 +7,15 @@
     <meta name="robots" content="noindex" />
     <title>Lithium · Treino A</title>
     <link rel="stylesheet" href="/workout-preview/app.css" />
+    <style>
+      html[data-preview="tracks"] :is(.bar-top, .navigation-side) {
+        display: none;
+      }
+      html[data-preview="tracks"] .app-body {
+        margin-left: 0;
+        padding-block: 0;
+      }
+    </style>
     <script type="module" src="/workout-preview/app.js"></script>
     <script type="module" src="/workout-preview/playback.js"></script>
   </head>

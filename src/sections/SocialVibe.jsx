@@ -45,21 +45,19 @@ function Clip({ title, source, src, position: pos, avatar }) {
   );
 }
 
-/** O curto: 9:16 com o título sobre um degrade no pé da capa, e o canal embaixo. */
+/** O curto: capa 9:16 seguida do título e da legenda. */
 function Short({ title, source, src, position: pos }) {
   return (
-    <li className="flex-1 min-w-0 max-w-50 md:flex-none md:w-47.5 snap-start grid gap-2 content-start">
-      <span className="relative flex flex-col justify-end aspect-[9/16] overflow-clip rounded-detail bg-surface-1 border border-line p-3">
+    <li className="@container flex-1 min-w-0 max-w-50 md:flex-none md:w-47.5 snap-start grid gap-2 content-start">
+      <span className="relative block aspect-[9/16] overflow-clip rounded-detail bg-surface-1 border border-line">
         <Cover src={src} position={pos} />
-        <span
-          className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-b from-transparent to-void/90"
-          aria-hidden="true"
-        />
-        <strong className="relative line-clamp-4 text-white font-tertiary text-[14px] font-semibold leading-[1.25]">
+      </span>
+      <div className="grid gap-1">
+        <strong className="whitespace-nowrap text-bone font-tertiary text-[length:min(14px,calc((100vw-84px)/20.6))] supports-[width:1cqi]:text-[length:min(14px,calc(100cqi/10.3))] font-semibold leading-[1.25]">
           {title}
         </strong>
-      </span>
-      <span className="text-silver font-tertiary text-[12px]">{source}</span>
+        <span className="text-silver font-tertiary text-[12px]">{source}</span>
+      </div>
     </li>
   );
 }
@@ -148,7 +146,7 @@ export function SocialVibe() {
           </h3>
           <ol className="flex gap-4 md:gap-6 overflow-x-auto list-none p-0 m-0 snap-x snap-mandatory [scrollbar-width:none]">
             {shorts.map((short) => (
-              <Short key={short.title} {...short} />
+              <Short key={short.src} {...short} />
             ))}
           </ol>
         </section>

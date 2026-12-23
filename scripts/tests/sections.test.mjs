@@ -9,9 +9,10 @@ import {
   REACH_BY_ID,
 } from "../../src/content/sections.js";
 
-test("etapaCanonica nao decresce ao longo de secoes", () => {
-  for (let i = 1; i < SECTIONS.length; i++) {
-    assert.ok(SECTIONS[i].canonicalStage >= SECTIONS[i - 1].canonicalStage, SECTIONS[i].id);
+test("canonical stages advance through the indexed sections", () => {
+  const indexed = INDEX_SECTION_IDS.map((id) => SECTIONS_BY_ID[id]);
+  for (let i = 1; i < indexed.length; i++) {
+    assert.ok(indexed[i].canonicalStage >= indexed[i - 1].canonicalStage, indexed[i].id);
   }
 });
 
@@ -22,10 +23,10 @@ test("a ordem dos ids e exatamente a atual", () => {
       "inicio",
       "app",
       "demo",
-      "video",
       "espelho",
       "social-vibe",
       "prova-social",
+      "video",
       "amostra",
       "oferta",
       "objecoes",
@@ -42,9 +43,9 @@ test("REACH_BY_ID tem so secoes presentes da lista de alcance", () => {
   assert.deepEqual(Object.keys(REACH_BY_ID), [
     "app",
     "demo",
-    "video",
     "social-vibe",
     "prova-social",
+    "video",
     "oferta",
     "objecoes",
   ]);

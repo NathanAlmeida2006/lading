@@ -23,7 +23,7 @@ function getTitleSize(lines) {
     (total, line) => total + (line.length > letters ? line.split(" ").length : 1),
     0,
   );
-  return `min(clamp(72px, 27vw, 240px), calc((min(100vw, 1080px) - 2 * var(--respiro)) / ${letters * 0.5}), calc((100svh - 340px) / ${(onScreen * 1.04).toFixed(2)}))`;
+  return `min(clamp(72px, 27vw, 240px), calc((min(100cqw, 1080px) - 2 * var(--respiro)) / ${letters * 0.5}), calc(44cqh / ${(onScreen * 1.04).toFixed(2)}))`;
 }
 
 /**
@@ -64,7 +64,7 @@ export function SessionCover({
       style={{ "--accent": accent }}
       aria-hidden="true"
     >
-      <div className="absolute inset-0 flex flex-col pt-8 pb-6">
+      <div className="absolute inset-0 flex flex-col py-[min(4cqh,var(--spacing)*6)]">
         <Frame entrance="js" />
         <Model3D
           model={model}
@@ -73,13 +73,11 @@ export function SessionCover({
           className="absolute inset-0 z-1 pointer-events-none"
         />
 
-        <div
-          className={`relative z-2 flex-1 flex flex-col justify-center items-start gap-3 w-full max-w-[1080px] mx-auto px-(--respiro) py-4 ${hasAction ? "" : "pb-24"}`}
-        >
+        <div className="relative z-2 flex-1 flex flex-col justify-center items-start gap-[min(2cqh,var(--spacing)*3)] w-full max-w-[1080px] mx-auto px-(--respiro)">
           <Label margin="mb-0">{kicker}</Label>
           <Thread />
           <h1
-            className="flex flex-col w-full my-2 font-secondary font-extrabold uppercase tracking-[0.01em] leading-[1.04] text-bone"
+            className="flex flex-col w-full font-secondary font-extrabold uppercase tracking-[0.01em] leading-[1.04] text-bone"
             style={{ fontSize: getTitleSize(lines) }}
           >
             {lines.map((text, i) => (
@@ -92,9 +90,9 @@ export function SessionCover({
         </div>
 
         {hasAction && (
-          <div className="relative z-2 flex flex-col items-center gap-4 px-(--respiro) pt-6 text-center">
+          <div className="relative z-2 flex flex-col items-center gap-[min(2cqh,var(--spacing)*4)] px-(--respiro) pt-[min(3cqh,var(--spacing)*6)] text-center">
             <span
-              className="inline-flex items-center justify-center gap-3 w-full max-w-105 min-h-15 px-6 py-3 bg-accent border border-accent rounded-control font-secondary text-[18px] font-bold uppercase tracking-[0.04em]"
+              className="inline-flex items-center justify-center gap-3 w-full max-w-105 px-6 py-[min(2cqh,var(--spacing)*3)] bg-accent border border-accent rounded-control font-secondary text-[18px] font-bold uppercase tracking-[0.04em]"
               style={{ color: onAccent }}
             >
               Começar a leitura

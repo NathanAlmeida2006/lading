@@ -113,12 +113,6 @@ for (const modo of ["normal", "reduzido"])
       await p.waitForTimeout(1500);
       await p.click('button[aria-label="Reproduzir vídeo"]').catch(() => cons.push("sem play"));
       await p.waitForTimeout(modo === "normal" ? 14000 : 6000);
-      await p.evaluate(() => scrollTo(0, 0));
-      await p.waitForTimeout(800);
-      await p.click('a[aria-label="Abrir menu"]').catch(() => {});
-      await p.waitForTimeout(900);
-      await p.keyboard.press("Escape");
-      await p.waitForTimeout(400);
       await p.evaluate(() => document.querySelector("#objecoes")?.scrollIntoView());
       await p.waitForTimeout(800);
       await p.click("#objecoes button[aria-expanded]").catch(() => {});

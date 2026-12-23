@@ -46,6 +46,7 @@ test("The CSP only permits the approved script and collection origins", () => {
     "https://connect.facebook.net",
     "https://www.clarity.ms",
     "https://scripts.clarity.ms",
+    "https://checkout.hotmart.com/lib/hotmart-checkout-elements.js",
   ]);
   assert.deepEqual(origins("base-uri"), ["'none'"]);
   assert.deepEqual(origins("connect-src"), [

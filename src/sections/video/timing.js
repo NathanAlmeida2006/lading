@@ -1,20 +1,12 @@
-/* O roteiro preserva as batidas originais para manter os cortes sincronizados. */
+/* O roteiro usa o mesmo compasso para todos os cortes. */
 export const BEAT_MS = 504.2; // ms entre batidas (119 BPM)
-export const INTRO_MS = 3230; // duração da abertura, antes do primeiro take 3D
+export const INTRO_MS = 2780; // duração dos cartazes e da marca após a retirada do quadro branco
 /**
  * Instante, em ms depois do início, da batida n contada a partir do primeiro take 3D.
  * @param {number} n - Número da batida, contado a partir do primeiro take 3D.
  * @returns {number} Milissegundos depois do início.
  */
 export const getBeatTime = (n) => INTRO_MS + n * BEAT_MS;
-/**
- * Quanto falta (ms) para `ms` depois de `startAt` (a hora em que o estágio devia entrar): os takes trocam de quadro por aqui, e não `ms` depois de montarem, que atrasaria tudo o que o React demorou para montar.
- * @param {number|undefined} startAt - Hora (performance.now) em que o estágio devia entrar.
- * @param {number} ms - Tempo depois de startAt, em ms.
- * @returns {number} Milissegundos que faltam, nunca negativos.
- */
-export const getDelay = (startAt, ms) =>
-  Math.max(0, (startAt ?? performance.now()) + ms - performance.now());
 const SESSION = ["Sua primeira", "vitória"];
 const RED = { accent: "var(--crimson)", color: "#d2202c", onAccent: "var(--bone-pure)" };
 // As capas, todas em corte seco (sem transição nem animação) e estáticas: só o objeto 3D muda (e flutua livre, num giro só que segue de uma para a outra, `origin`). As três primeiras são a
@@ -46,8 +38,7 @@ export const COVERS = [
 ];
 
 /**
- * Os estágios do vídeo, na ordem: o L em 3D, a carga, as capas, a Trilha, a ponte (TakeRecord), os quatro quadros
- * da logo e os takes finais.
+ * Os estágios do vídeo, na ordem em que aparecem. Cada capa tem seu próprio estágio.
  */
 export const STAGES = {
   hook: 0,
@@ -57,35 +48,16 @@ export const STAGES = {
   track: 3 + COVERS.length,
   bridge: 4 + COVERS.length,
   logo: 5 + COVERS.length,
-  manifesto: 9 + COVERS.length,
-  numbers: 10 + COVERS.length,
-  calendar: 11 + COVERS.length,
-  arsenal: 12 + COVERS.length,
-  doIt: 13 + COVERS.length,
+  manifesto: 6 + COVERS.length,
+  numbers: 7 + COVERS.length,
+  calendar: 8 + COVERS.length,
+  arsenal: 9 + COVERS.length,
+  doIt: 10 + COVERS.length,
 };
 /** A abertura começa no instante zero, antes da primeira batida do roteiro. */
 export const HOOK_BEAT = -INTRO_MS / BEAT_MS;
 
-/** Pares [batida, estágio]; cada take conserva a duração dos cortes originais. */
-export const DO_IT_BEAT = 50; // o último take ("Apenas faça.") entra na batida 50
-export const TIMELINE = [
-  [HOOK_BEAT, STAGES.hook],
-  [0, STAGES.l3d],
-  [6, STAGES.load],
-  ...COVERS.map((_, i) => [10 + i, STAGES.cover + i]),
-  [16, STAGES.track],
-  [18, STAGES.bridge],
-  [20, STAGES.logo],
-  [21, STAGES.logo + 1],
-  [22, STAGES.logo + 2],
-  [23, STAGES.logo + 3],
-  [24, STAGES.manifesto],
-  [32, STAGES.numbers],
-  [38, STAGES.calendar],
-  [44, STAGES.arsenal],
-  [DO_IT_BEAT, STAGES.doIt],
-];
-/** Os objetos 3D do app, na ordem em que o take do L 3D os passa, e o `prepareModel` deles (Stage.jsx baixa tudo no clique). */
+/** Modelos do take de abertura, na ordem dos cortes. */
 export const OBJECTS_3D = [
   "letter-l",
   "bolt",
@@ -96,6 +68,37 @@ export const OBJECTS_3D = [
   "profile",
   "cross",
   "lithium",
+];
+export const TRACK_SCROLL_MS = 2 * BEAT_MS;
+export const DO_IT_BEAT = 45;
+
+/** @typedef {[beat: number, stage: number, shot?: number]} Cut */
+/**
+ * Os quadros mantêm a duração original, e os cortes seguintes ocupam o tempo dos quadros removidos.
+ * O terceiro campo identifica o quadro dentro de um estágio.
+ * @type {Cut[]}
+ */
+export const TIMELINE = [
+  [HOOK_BEAT, STAGES.hook],
+  [HOOK_BEAT + 600 / BEAT_MS, STAGES.hook, 1],
+  [HOOK_BEAT + 1050 / BEAT_MS, STAGES.hook, 2],
+  [0, STAGES.l3d],
+  ...OBJECTS_3D.slice(1).map(/** @returns {Cut} */ (_, i) => [2 + i / 2, STAGES.l3d, i + 1]),
+  [6, STAGES.load],
+  ...COVERS.map(/** @returns {Cut} */ (_, i) => [10 + i, STAGES.cover + i]),
+  [16, STAGES.track],
+  [18, STAGES.bridge],
+  [19, STAGES.logo],
+  [20, STAGES.manifesto],
+  [24, STAGES.manifesto, 1],
+  [28, STAGES.numbers],
+  [34, STAGES.calendar],
+  [40, STAGES.arsenal],
+  [41, STAGES.arsenal, 1],
+  [42, STAGES.arsenal, 2],
+  [43, STAGES.arsenal, 3],
+  [44, STAGES.arsenal, 4],
+  [DO_IT_BEAT, STAGES.doIt],
 ];
 
 /** O último take fica na tela por 5,5 s antes de a prévia recomeçar. */

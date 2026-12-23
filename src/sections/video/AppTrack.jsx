@@ -14,7 +14,7 @@ const FOURTH_NODE = 1051;
  * @param {number} props.startAt - Hora (performance.now) em que o estágio devia entrar.
  * @returns {JSX.Element} A tela Trilha, rolada até o quarto nó do mapa.
  */
-// A Trilha rola até o quarto nó do mapa chegar a 300 px do topo e para: o corte seguinte é a ponte (TakeRecord).
+// A Trilha rola até o quarto nó chegar a 300 px do topo no momento do próximo corte.
 export function AppTrack({ duration, startAt }) {
   return (
     <AppScreen
@@ -29,7 +29,7 @@ export function AppTrack({ duration, startAt }) {
           alt=""
           width={780}
           height={HEIGHT * 2}
-          decoding="sync"
+          decoding="async"
           className="block w-full h-auto"
         />
         <span

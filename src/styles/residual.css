@@ -16,10 +16,10 @@
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Reserva para navegador sem `svh`: onde há suporte, vence o `min-h-[65svh]` do painel (ui.js). */
+/* Reserva para navegador sem `svh`: onde há suporte, vence o `min-h-[86svh]` do painel (ui.js). */
 @layer components {
   .panel-cover {
-    min-height: 65vh;
+    min-height: 86vh;
   }
 }
 
@@ -31,6 +31,11 @@ html:has(body.com-doca) {
 
 html.consent-open {
   scroll-padding-bottom: var(--consent-height);
+}
+
+html.checkout-open {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 /* ---- 1. Textura de grão -------------------------------------------------
@@ -276,10 +281,7 @@ html.consent-open {
   --animate-enter-side: enter-side 450ms var(--ease-expo) both;
   --animate-roulette: roulette 800ms cubic-bezier(0.12, 0.8, 0.2, 1) both;
   --animate-mark: mark 320ms var(--ease-expo) both;
-  --animate-finger: finger 480ms cubic-bezier(0.25, 0.6, 0.35, 1) infinite; /* o finger que arrasta */
-  --animate-glitch-a: glitch-a 130ms steps(4) both;
-  --animate-glitch-b: glitch-b 130ms steps(4) both;
-  --animate-beat: beat 260ms var(--ease-expo) both; /* a logo a cada quadro */
+  --animate-beat: beat 260ms var(--ease-expo) both;
   --animate-rise: rise 600ms var(--ease-expo) both; /* o aviso de cookies rise da base */
 
   @keyframes rise {
@@ -323,34 +325,6 @@ html.consent-open {
     }
     55% {
       transform: scale(1.12);
-    }
-  }
-  @keyframes finger {
-    0% {
-      transform: translateY(0) scale(0.6);
-      opacity: 0;
-    }
-    15% {
-      transform: translateY(0) scale(1);
-      opacity: 1;
-    }
-    80% {
-      transform: translateY(-28svh) scale(1);
-      opacity: 1;
-    }
-    100% {
-      transform: translateY(-32svh) scale(0.85);
-      opacity: 0;
-    }
-  }
-  @keyframes glitch-a {
-    from {
-      transform: translateX(-3.5%);
-    }
-  }
-  @keyframes glitch-b {
-    from {
-      transform: translateX(3.5%);
     }
   }
   @keyframes beat {
