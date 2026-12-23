@@ -8,6 +8,11 @@
     <title>Lithium · Treino A</title>
     <link rel="stylesheet" href="/workout-preview/app.css" />
     <style>
+      html[data-paused] *,
+      html[data-paused] *::before,
+      html[data-paused] *::after {
+        animation-play-state: paused !important;
+      }
       html[data-preview="tracks"] :is(.bar-top, .navigation-side) {
         display: none;
       }

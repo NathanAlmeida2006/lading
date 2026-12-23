@@ -1,4 +1,9 @@
-import { isPaused, subscribeToPause } from "../../sensory/pause.js";
+import {
+  isCheckoutOpen,
+  isPaused,
+  subscribeToCheckout,
+  subscribeToPause,
+} from "../../sensory/pause.js";
 import { isMotionReduced, subscribeToMotionPreference } from "../../sensory/tokens.js";
 
 /**
@@ -13,22 +18,31 @@ export function watchPlayback(preview, onChange) {
   let isVisible = false;
   let isPlaying = false;
   const update = () => {
-    const shouldPlay = isVisible && !document.hidden && !isPaused() && !isMotionReduced();
+    const shouldPlay =
+      isVisible && !document.hidden && !isCheckoutOpen() && !isPaused() && !isMotionReduced();
     if (isPlaying === shouldPlay) return;
     isPlaying = shouldPlay;
     onChange(shouldPlay);
   };
-  const observer = new IntersectionObserver(([entry]) => {
-    isVisible = entry.isIntersecting;
-    update();
-  });
+  // O contato de borda em #oferta não é área útil. Só reentra após recuperar 1% do palco.
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        isVisible = entry.isIntersecting && entry.intersectionRatio >= (isVisible ? 0.001 : 0.01);
+      }
+      update();
+    },
+    { rootMargin: "-1px 0px", threshold: [0.001, 0.01] },
+  );
   observer.observe(preview);
   document.addEventListener("visibilitychange", update);
+  const cancelCheckout = subscribeToCheckout(update);
   const cancelPause = subscribeToPause(update);
   const cancelPreference = subscribeToMotionPreference(update);
   return () => {
     observer.disconnect();
     document.removeEventListener("visibilitychange", update);
+    cancelCheckout();
     cancelPause();
     cancelPreference();
   };

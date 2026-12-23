@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { isCheckoutOpen, subscribeToCheckout } from "../../sensory/pause.js";
+
 // A ficha de treino usa largura fixa para manter a mesma composição dentro do aparelho.
 const PHONE_WIDTH = 390;
 const PREVIEW_PAGE = "/workout-preview/index.html";
@@ -9,8 +11,9 @@ const SCENES = {
 };
 
 /** @param {HTMLIFrameElement|null} frame */
-function startPreview(frame) {
-  frame?.contentWindow?.postMessage("lithium-workout-preview-init", window.location.origin);
+function syncPreview(frame) {
+  const action = isCheckoutOpen() ? "pause" : "init";
+  frame?.contentWindow?.postMessage(`lithium-workout-preview-${action}`, window.location.origin);
 }
 
 /**
@@ -30,7 +33,10 @@ export function DemoPreview({ scene, canPlay }) {
 
   useEffect(() => {
     // O documento pode ter carregado antes da hidratação da landing.
-    if (canPlay) startPreview(frame.current);
+    if (!canPlay) return;
+    const sync = () => syncPreview(frame.current);
+    sync();
+    return subscribeToCheckout(sync);
   }, [canPlay]);
 
   useEffect(() => {
@@ -52,7 +58,7 @@ export function DemoPreview({ scene, canPlay }) {
       loading="lazy"
       onLoad={(event) => {
         if (!isWorkout) setLoadedRoute(route);
-        if (canPlay) startPreview(event.currentTarget);
+        if (canPlay) syncPreview(event.currentTarget);
       }}
       title={title}
       aria-hidden="true"

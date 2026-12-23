@@ -5,12 +5,14 @@ import { CONFIG } from "../../infra/config.js";
 import { CTA_POSITIONS } from "../../infra/contracts.js";
 import { mountHotmartCheckout } from "../../infra/hotmart.js";
 import { buildCheckoutUrl, useCampaignParams } from "../../infra/instrumentation.js";
+import { setCheckoutOpen } from "../../sensory/pause.js";
 import { Frame } from "../ui/Frame.jsx";
 import { Thread } from "../ui/Thread.jsx";
 import { FloatingTips } from "../visuals/CoverBackground.jsx";
 
+const loadModel = () => import("../../sections/video/Model3D.jsx");
 const CheckoutModel = lazy(() =>
-  import("../../sections/video/Model3D.jsx")
+  loadModel()
     .then(({ Model3D }) => ({ default: Model3D }))
     // O checkout continua disponível se o ornamento não carregar.
     .catch(() => ({ default: () => null })),
@@ -20,6 +22,8 @@ const CheckoutModel = lazy(() =>
 export function CheckoutDialog() {
   const dialogRef = useRef(/** @type {HTMLDialogElement|null} */ (null));
   const containerRef = useRef(/** @type {HTMLDivElement|null} */ (null));
+  const scrollerRef = useRef(/** @type {HTMLDivElement|null} */ (null));
+  const offerRef = useRef(/** @type {HTMLElement|null} */ (null));
   const paymentRef = useRef(/** @type {HTMLDivElement|null} */ (null));
   const [isOpen, setIsOpen] = useState(false);
   const [isAtPayment, setIsAtPayment] = useState(false);
@@ -33,7 +37,6 @@ export function CheckoutDialog() {
 
     const checkoutUrl = new URL(checkoutHref);
     const scope = new AbortController();
-    const page = document.documentElement;
     /** @type {HTMLAnchorElement|null} */
     let trigger = null;
     /** @type {HTMLAnchorElement|null} */
@@ -82,6 +85,13 @@ export function CheckoutDialog() {
       if (attempt) return attempt;
       hasStartedCheckout = true;
       checkoutObserver?.disconnect();
+      // O ornamento reaproveita o cache da prévia e nunca atrasa a confirmação da Hotmart.
+      void loadModel()
+        .then(({ prepareModel }) => prepareModel("dumbbell"))
+        .catch(() => {
+          // A montagem do modelo ainda pode tentar de novo após a remoção do cache.
+          console.warn("checkout_model_preload_failed");
+        });
       attempt = mountHotmartCheckout(container, checkoutUrl, scope.signal).then(
         () => true,
         () => {
@@ -121,7 +131,7 @@ export function CheckoutDialog() {
         return;
       }
       trigger = link;
-      page.classList.add("checkout-open");
+      setCheckoutOpen(true);
       setIsOpen(true);
     }
 
@@ -147,7 +157,7 @@ export function CheckoutDialog() {
     function restorePage() {
       if (dialog.open) return;
       dialog.inert = true;
-      page.classList.remove("checkout-open");
+      setCheckoutOpen(false);
       if (!scope.signal.aborted) setIsOpen(false);
       trigger?.focus({ preventScroll: true });
       trigger = null;
@@ -175,32 +185,62 @@ export function CheckoutDialog() {
     };
   }, [checkoutHref]);
 
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const scroller = scrollerRef.current;
+    const offer = offerRef.current;
+    const payment = paymentRef.current;
+    if (!isOpen || !dialog || !scroller || !offer || !payment) return;
+
+    let frame = 0;
+    let compactAt = 0;
+    let expandAt = 0;
+    /** @type {boolean|undefined} */
+    let compact;
+
+    function updateHeader() {
+      frame = 0;
+      const top = scroller.scrollTop;
+      const next = top > 1 && top >= (compact ? expandAt : compactAt);
+      if (next === compact) return;
+      compact = next;
+      setIsAtPayment(next);
+    }
+
+    function scheduleUpdate() {
+      if (!frame) frame = requestAnimationFrame(updateHeader);
+    }
+
+    function measure() {
+      // As medidas internas do conteúdo e a altura do diálogo independem da animação do cabeçalho.
+      const viewportHeight = dialog.clientHeight;
+      const paymentStart = payment.offsetTop;
+      const lastScroll = paymentStart + payment.offsetHeight - viewportHeight;
+      compactAt = Math.max(1, Math.min(paymentStart - viewportHeight * 0.55, lastScroll));
+      expandAt = Math.max(1, compactAt - viewportHeight * 0.12);
+      scheduleUpdate();
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(dialog);
+    observer.observe(offer);
+    observer.observe(payment);
+    scroller.addEventListener("scroll", scheduleUpdate, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener("scroll", scheduleUpdate);
+      cancelAnimationFrame(frame);
+    };
+  }, [isOpen]);
+
   function goToPayment() {
     const payment = paymentRef.current;
-    setIsAtPayment(true);
     payment?.focus({ preventScroll: true });
     payment?.scrollIntoView({ block: "start" });
   }
 
-  /** @param {import("react").UIEvent<HTMLDivElement>} event */
-  function updateCheckoutHeader({ currentTarget: scroller }) {
-    const payment = paymentRef.current;
-    if (!payment) return;
-    const { scrollTop, scrollHeight, clientHeight } = scroller;
-    const formTop = payment.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    // A faixa de retorno é maior para a transição da altura não inverter o estado durante a rolagem.
-    setIsAtPayment(
-      (current) =>
-        scrollTop > 1 &&
-        (scrollHeight - clientHeight - scrollTop <= 1 ||
-          formTop <= clientHeight * (current ? 0.82 : 0.65)),
-    );
-  }
-
-  const headerCopy = `grid min-w-0 overflow-hidden motion-safe:transition-[grid-template-rows,min-height,opacity,translate,visibility] motion-safe:duration-(--motion-base) motion-safe:ease-(--ease-default) ${isAtPayment ? "invisible grid-rows-[0fr] -translate-y-1 opacity-0" : "grid-rows-[1fr]"}`;
-  const closePlacement = isAtPayment
-    ? "absolute top-[max(var(--space-3),env(safe-area-inset-top))] right-(--page-gutter) md:static md:col-start-3 md:row-start-1"
-    : "col-start-2 row-start-1 md:col-start-3";
+  const headerCopy = `col-span-2 grid min-w-0 overflow-hidden pr-14 motion-safe:transition-[grid-template-rows,opacity,translate,visibility] motion-safe:duration-(--motion-base) motion-safe:ease-(--ease-default) md:col-span-1 md:col-start-1 md:pr-0 ${isAtPayment ? "invisible grid-rows-[0fr] -translate-y-1 opacity-0" : "grid-rows-[1fr]"}`;
 
   return (
     <>
@@ -226,27 +266,30 @@ export function CheckoutDialog() {
         className="m-auto block h-screen max-h-none w-full max-w-none overflow-hidden bg-surface-1 text-bone not-open:pointer-events-none not-open:invisible not-open:fixed not-open:inset-0 supports-[height:100dvh]:h-dvh backdrop:bg-void/80 motion-safe:open:[animation:reveal_var(--motion-slow)_var(--ease-default)]"
       >
         <div className="flex h-full flex-col">
-          <header className="shrink-0 border-b border-line-strong bg-void">
+          {/* A altura acompanha as linhas do título. O restante da transição usa opacidade e translação. */}
+          <header className="shrink-0 border-b border-line-strong bg-void [contain:layout]">
             <div
-              className={`${ENVELOPE} relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pt-[max(var(--space-3),env(safe-area-inset-top))] pb-3 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-5 ${isAtPayment ? "gap-y-0" : "gap-y-1"}`}
+              className={`${ENVELOPE} relative grid grid-cols-[minmax(0,1fr)_auto] items-center pt-[max(var(--space-3),env(safe-area-inset-top))] pb-3 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-5`}
             >
-              <div
-                className={`col-start-1 row-start-1 ${headerCopy} ${isAtPayment ? "min-h-0" : "min-h-11"}`}
-              >
-                <h2
-                  id="checkout-title"
-                  className="min-h-0 self-center overflow-hidden font-secondary text-h2-large leading-none font-extrabold uppercase md:text-h1"
-                >
-                  Finalizar compra
-                </h2>
+              <div className={`row-start-1 ${headerCopy}`}>
+                <div className="min-h-0 overflow-hidden">
+                  <h2
+                    id="checkout-title"
+                    className="flex min-h-11 items-center font-secondary text-h2-large leading-none font-extrabold uppercase md:text-h1"
+                  >
+                    Finalizar compra
+                  </h2>
+                </div>
               </div>
-              <div className={`col-start-1 row-start-2 ${headerCopy}`}>
-                <p
-                  id="checkout-provider"
-                  className="min-h-0 overflow-hidden font-tertiary text-caption text-silver"
-                >
-                  Pagamento pela <strong className="font-semibold text-bone">Hotmart</strong>
-                </p>
+              <div className={`row-start-2 ${headerCopy}`}>
+                <div className="min-h-0 overflow-hidden">
+                  <p
+                    id="checkout-provider"
+                    className="pt-1 pb-3 font-tertiary text-caption text-silver md:pb-0"
+                  >
+                    Pagamento pela <strong className="font-semibold text-bone">Hotmart</strong>
+                  </p>
+                </div>
               </div>
               {isOpen && <CheckoutCountdown isCompact={isAtPayment} />}
               <button
@@ -254,7 +297,7 @@ export function CheckoutDialog() {
                 aria-label="Fechar checkout"
                 autoFocus
                 onClick={() => dialogRef.current?.close()}
-                className={`grid size-11 cursor-pointer place-items-center rounded-control border border-line-strong bg-surface-2 text-bone transition-colors hover:border-silver hover:bg-void focus-visible:-outline-offset-2 ${closePlacement}`}
+                className="absolute top-[max(var(--space-3),env(safe-area-inset-top))] right-(--page-gutter) grid size-11 cursor-pointer place-items-center rounded-control border border-line-strong bg-surface-2 text-bone transition-colors hover:border-silver hover:bg-void focus-visible:-outline-offset-2 md:static md:col-start-3 md:row-start-1"
               >
                 <svg
                   aria-hidden="true"
@@ -272,16 +315,16 @@ export function CheckoutDialog() {
           </header>
 
           <div
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            onScroll={updateCheckoutHeader}
+            ref={scrollerRef}
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [contain:size_layout] [overflow-anchor:none]"
           >
-            <CheckoutOffer isOpen={isOpen} onGoToPayment={goToPayment} />
+            <CheckoutOffer ref={offerRef} isOpen={isOpen} onGoToPayment={goToPayment} />
             <div
               ref={paymentRef}
               role="region"
               aria-label="Formulário de pagamento"
               tabIndex={-1}
-              className="mx-auto w-full max-w-3xl pb-[env(safe-area-inset-bottom)] focus-visible:-outline-offset-2"
+              className="mx-auto w-full max-w-3xl pb-[env(safe-area-inset-bottom)] [contain:layout] focus-visible:-outline-offset-2"
             >
               <div
                 ref={containerRef}
@@ -310,7 +353,7 @@ function CheckoutCountdown({ isCompact }) {
 
   return (
     <div
-      className={`col-span-2 row-start-3 flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-detail border border-line bg-surface-1 px-3 py-2 md:col-span-1 md:col-start-2 md:row-start-1 md:mt-0 ${isCompact ? "mr-14 justify-self-start md:mr-0" : "mt-2"}`}
+      className={`col-span-2 row-start-3 flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-detail border border-line bg-surface-1 px-3 py-2 md:col-span-1 md:col-start-2 md:row-start-1 ${isCompact ? "mr-14 justify-self-start md:mr-0" : ""}`}
     >
       {remaining > 0 && (
         <>
@@ -335,14 +378,15 @@ function CheckoutCountdown({ isCompact }) {
 }
 
 /**
- * @param {{isOpen: boolean, onGoToPayment: () => void}} props - Visibilidade e navegação no modal.
+ * @param {{ref: import("react").Ref<HTMLElement>, isOpen: boolean, onGoToPayment: () => void}} props - Visibilidade e navegação no modal.
  * @returns {JSX.Element} O resumo da oferta acima do formulário.
  */
-function CheckoutOffer({ isOpen, onGoToPayment }) {
+function CheckoutOffer({ ref, isOpen, onGoToPayment }) {
   return (
     <section
+      ref={ref}
       aria-labelledby="checkout-offer-title"
-      className={`${PANEL_LAYOUT} ${GRAIN} min-h-[68.8vh] isolate supports-[height:1svh]:min-h-[68.8svh]`}
+      className={`${PANEL_LAYOUT} ${GRAIN} min-h-[68.8vh] isolate [contain:layout] supports-[height:1svh]:min-h-[68.8svh]`}
     >
       {isOpen && <FloatingTips layer="z-1" />}
       {isOpen && (

@@ -1,6 +1,22 @@
-import { animate, createDrawable, splitText, stagger, steps, utils } from "animejs";
+import { animate, createDrawable, engine, splitText, stagger, steps, utils } from "animejs";
 import { getDuration, isMotionReduced } from "./tokens.js";
 import { openReadingMode } from "./reading.js";
+import { isCheckoutOpen, subscribeToCheckout } from "./pause.js";
+
+// O motor pertence ao módulo assíncrono e só desenha na página. Enquanto o checkout
+// estiver aberto nem uma nova animação nem a volta à aba deve reacender o laço.
+function syncEngine(open) {
+  engine.useDefaultMainLoop = !open;
+  engine.pauseOnDocumentHidden = !open;
+  if (open) engine.pause();
+  else if (!document.hidden) {
+    engine.resume();
+    engine.wake();
+  }
+}
+if (isCheckoutOpen()) syncEngine(true);
+const releaseEngine = subscribeToCheckout(syncEngine);
+if (import.meta.hot) import.meta.hot.dispose(releaseEngine);
 
 // Dispara na borda da tela, e não 80px dentro: com rolagem rápida o elemento já estaria no meio
 // da tela quando a animação começasse, e apareceria "de repente".
@@ -89,6 +105,10 @@ function whenInView(trigger, execute) {
    Revelação
    ------------------------------------------------------------------------- */
 
+// A importação e as fontes podem terminar depois de o visitante alcançar a seção.
+// Só elementos ainda abaixo da janela podem receber o estado inicial invisível.
+const isBelowViewport = (target) => target.getBoundingClientRect().top >= window.innerHeight;
+
 /**
  * Aparição simples ligada a rolagem. O caso comum de todo bloco.
  * @param {Element} target - Elemento a revelar.
@@ -98,7 +118,7 @@ function whenInView(trigger, execute) {
  * @returns {(() => void) | undefined} Função que desfaz a animação.
  */
 export function reveal(target, { delay = 0, offset = 12 } = {}) {
-  if (!target) return;
+  if (!target || !isBelowViewport(target)) return;
   const isReduced = isMotionReduced();
   utils.set(target, { opacity: 0, y: isReduced ? 0 : offset });
   const cleanup = whenInView(target, () =>
@@ -124,7 +144,7 @@ export function reveal(target, { delay = 0, offset = 12 } = {}) {
  * @returns {(() => void) | undefined} Função que desfaz as animações.
  */
 export function revealInCascade(targets, { interval = 70 } = {}) {
-  const list = Array.from(targets ?? []);
+  const list = Array.from(targets ?? []).filter(isBelowViewport);
   if (!list.length) return;
   const isReduced = isMotionReduced();
   utils.set(list, { opacity: 0, y: isReduced ? 0 : 10 });

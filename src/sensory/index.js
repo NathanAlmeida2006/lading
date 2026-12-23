@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { loadChoreographies } from "./loader.js";
-import { openReadingMode, REVEALED_SELECTOR } from "./reading.js";
+import { openReadingMode } from "./reading.js";
 import { subscribeToMotionPreference, isMotionReduced } from "./tokens.js";
 import { isPaused } from "./pause.js";
 export { startLenis } from "./scroll.js";
@@ -60,6 +60,23 @@ export function useMotion(effect, deps = []) {
       clearScope();
     };
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps -- intencional: as deps são as de quem chama o useMotion (a regra o confere pelo additionalHooks) e o efeito é a função do chamador, que é lida na montagem de cada rodada
+}
+
+/**
+ * @param {Element} section - Limite da área que contém as animações contínuas.
+ * @param {string} [rootMargin] - Antecipação necessária para os ornamentos.
+ * @returns {() => void} Desliga o observador e devolve a seção ao estado inicial.
+ */
+export function watchOffscreen(section, rootMargin = "0px") {
+  const observer = new IntersectionObserver(
+    ([entry]) => section.toggleAttribute("data-fora", !entry.isIntersecting),
+    { rootMargin },
+  );
+  observer.observe(section);
+  return () => {
+    observer.disconnect();
+    section.removeAttribute("data-fora");
+  };
 }
 
 /**
@@ -174,37 +191,3 @@ export const pulse = (target) =>
  * @returns {() => void} Função que desfaz as animações.
  */
 export const openPanel = (...args) => callChoreography("openPanel", args);
-
-/**
- * Rede de segurança nativa; independe do chunk de animação.
- * @returns {() => void} Função que remove o ouvinte de rolagem.
- */
-export function ensureVisibility() {
-  let timer;
-  const sweep = () => {
-    for (const element of document.querySelectorAll(REVEALED_SELECTOR)) {
-      const box = element.getBoundingClientRect();
-      if (box.top >= innerHeight || box.bottom <= 0) continue;
-      if (parseFloat(getComputedStyle(element).opacity) < 0.99) {
-        element.style.opacity = "1";
-        element.style.transform = "none";
-      }
-      for (const line of element.querySelectorAll("[data-line], .linha__texto")) {
-        if (getComputedStyle(line).transform !== "none") line.style.transform = "none";
-      }
-    }
-  };
-  const handleScroll = () => {
-    if (timer) return;
-    timer = setTimeout(() => {
-      timer = 0;
-      sweep();
-    }, 2500);
-  };
-  handleScroll();
-  window.addEventListener("scroll", handleScroll, { passive: true });
-  return () => {
-    clearTimeout(timer);
-    window.removeEventListener("scroll", handleScroll);
-  };
-}

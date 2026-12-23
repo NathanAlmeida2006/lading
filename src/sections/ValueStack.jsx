@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { CtaButton } from "../components/ui/CtaButton.jsx";
-import { reveal, revealInCascade, useMotion } from "../sensory/index.js";
+import { reveal, revealInCascade, useMotion, watchOffscreen } from "../sensory/index.js";
 import { isMotionReduced } from "../sensory/tokens.js";
 import { READY_VALUE_STACK } from "../content/valueStack.js";
 import { CONTENT } from "../content/content.js";
@@ -48,8 +48,9 @@ export function ValueStack() {
     if (!node) return;
     reveal(node.querySelector(".pilha__lista"));
     revealInCascade(node.querySelectorAll(".pilha__itens > li"), { interval: 50 });
-    reveal(node.querySelector(".pilha__conector"));
+    // O conector já entra com o cartão. Uma segunda revelação mudaria o ritmo do brilho.
     reveal(node.querySelector(".chamada"));
+    return watchOffscreen(node, "-1px 0px");
   }, []);
 
   if (!READY_VALUE_STACK) return null;
@@ -126,7 +127,7 @@ function ValueStackCard({ stackData }) {
 
       {/* Quase a largura do cartão: a palavra mede ~3,2x o corpo (medido); largura útil = tela menos 66px. */}
       <p
-        className="pilha__conectorw-fit mx-auto py-6 md:py-8 text-center font-secondary font-extrabold uppercase leading-none shine-swept text-[length:min(144px,calc((100vw-66px)/3.4))]"
+        className="pilha__conector mx-auto py-6 md:py-8 text-center font-secondary font-extrabold uppercase leading-none shine-swept text-[length:min(144px,calc((100vw-66px)/3.4))]"
         data-revelar
       >
         {connector.label}

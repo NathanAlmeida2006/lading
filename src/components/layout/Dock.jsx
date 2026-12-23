@@ -46,19 +46,20 @@ export function Dock() {
   const isConsentOpen = useConsent() === null;
   const isActive = isFree && !isConsentOpen;
   useEffect(() => {
-    // Os alvos se declaram: tudo o que carrega `data-oculta-doca` esconde a doca enquanto tiver qualquer pixel na tela.
+    // A margem descarta o contato de borda. A faixa entre os dois limiares mantém o estado.
     const targets = document.querySelectorAll("[data-oculta-doca]");
     if (!targets.length) return; // falha fechada: sem alvos, a doca fica oculta
     const onScreen = new Set();
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) onScreen.add(entry.target);
-          else onScreen.delete(entry.target);
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.001)
+            onScreen.delete(entry.target);
+          else if (entry.intersectionRatio >= 0.01) onScreen.add(entry.target);
         }
         setIsFree(onScreen.size === 0);
       },
-      { threshold: 0 }, // qualquer pixel do alvo na tela esconde a doca; a régua é alta, 12% dela ainda cobria a janela
+      { rootMargin: "-1px 0px", threshold: [0.001, 0.01] },
     );
     targets.forEach((target) => observer.observe(target));
     return () => {

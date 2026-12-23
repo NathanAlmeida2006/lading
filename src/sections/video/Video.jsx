@@ -74,7 +74,8 @@ export function Video() {
               <Wordmark className="block w-[min(60vw,560px)]" isReference />
             </div>
           )}
-          {frame && Stage && <Stage {...frame} key={frame.origin} />}
+          {/* O relógio muda a cada volta. Só os próprios takes precisam remontar nos cortes. */}
+          {frame && Stage && <Stage {...frame} />}
         </div>
       </div>
     </section>

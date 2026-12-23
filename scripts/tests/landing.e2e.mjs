@@ -88,10 +88,12 @@ async function visit(t, options = {}) {
     viewport,
     reducedMotion,
     serviceWorkers: "block",
+    hasTouch: options.hasTouch ?? false,
   });
   t.after(() => context.close());
   context.setDefaultTimeout(10_000);
   const state = { payloads: [], cookies: [], foreign: [], requests: [], waiters: new Set() };
+  state.mainAssets = [];
   const notify = () => state.waiters.forEach((check) => check());
   /** Espera por evento (sem polling): reavalia a cada coleta ou escrita de cookie. */
   state.until = (predicate, what) =>
@@ -224,6 +226,9 @@ async function visit(t, options = {}) {
     const request = route.request();
     const url = new URL(request.url());
     state.requests.push(url);
+    // A ficha incorporada usa o mesmo GLB do checkout em um documento independente.
+    if (url.origin === ORIGIN && request.frame() === page.mainFrame())
+      state.mainAssets.push(url.pathname);
     if (!HOSTS.test(url.hostname)) {
       state.foreign.push(url.hostname);
       return route.abort();
@@ -235,9 +240,11 @@ async function visit(t, options = {}) {
     return url.hostname === "lithium.app.br" ? serveLanding(route, url) : serveProvider(route, url);
   });
 
+  if (options.init) await context.addInitScript(options.init);
   const page = await context.newPage();
   page.screenshot = () => assert.fail("screenshots are forbidden");
   const errors = [];
+  page.on("console", msg=>{if(msg.text().includes("app_preview_stopped")) errors.push(msg.text())});
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${ORIGIN}/${options.query ?? ""}`, { waitUntil: "domcontentloaded" });
   await page.locator("html.pronto").waitFor({ state: "attached" });
@@ -355,32 +362,33 @@ test("one click reveals the preloaded form below the offer and preserves attribu
   const v = await visit(t, {
     consent: false,
     holdCollect: true,
+    reducedMotion: "no-preference",
     query: `?${new URLSearchParams(query)}`,
   });
   await started(v.state);
   assert.ok(v.state.requests.every((request) => request.href !== HOTMART_SDK));
-  assert.ok(v.state.requests.every((request) => request.pathname !== CHECKOUT_MODEL));
+  assert.ok(!v.state.mainAssets.includes(CHECKOUT_MODEL));
   assert.equal(new URL(v.page.url()).pathname, "/");
   const navigation = v.page.waitForRequest((r) => r.url().startsWith("https://pay.hotmart.com/"), {
     timeout: 2000,
   });
+  const model = v.page.waitForResponse(
+    (response) => response.frame() === v.page.mainFrame() && response.url() === ORIGIN + CHECKOUT_MODEL,
+  );
   await scrollTo(v.page, "#oferta");
   const iframe = v.page.locator("dialog iframe[data-checkout-loaded]");
   await iframe.waitFor({ state: "attached" });
   assert.equal(await iframe.isVisible(), false);
   assert.equal(await v.page.locator("dialog[open]").count(), 0);
-  assert.ok(v.state.requests.every((request) => request.pathname !== CHECKOUT_MODEL));
+  assert.ok((await model).ok());
   await iframe.evaluate((node) => {
     node.dataset.preloaded = "";
   });
 
-  const model = v.page.waitForResponse(
-    (response) => new URL(response.url()).pathname === CHECKOUT_MODEL,
-  );
   await v.page.locator(CHECKOUT).click({ noWaitAfter: true });
   const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
   await dialog.locator("canvas").waitFor();
-  assert.ok((await model).ok());
+  assert.equal(v.state.mainAssets.filter((path) => path === CHECKOUT_MODEL).length, 1);
   const url = new URL((await navigation).url());
   for (const [key, value] of Object.entries(query))
     assert.equal(url.searchParams.get(key), value, key);
@@ -426,11 +434,19 @@ test("one click reveals the preloaded form below the offer and preserves attribu
   await banner.evaluate((panel) => panel.parentElement.scrollTo({ top: 0, behavior: "instant" }));
   await title.waitFor({ state: "visible" });
   await provider.waitFor({ state: "visible" });
-  await payment.evaluate((node) => {
-    node.parentElement.scrollTo({ top: node.parentElement.scrollHeight, behavior: "instant" });
+  await payment.evaluate(async (node) => {
+    const scroller = node.parentElement;
+    for (const goDown of [true, false, true, false, true]) {
+      scroller.scrollTo({ top: goDown ? scroller.scrollHeight : 0, behavior: "instant" });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
   });
   await title.waitFor({ state: "hidden" });
   await provider.waitFor({ state: "hidden" });
+  await dialog.getByRole("timer", { name: "Tempo restante da promoção" }).waitFor();
+  await payment.evaluate((node) => node.parentElement.scrollTo({ top: 0, behavior: "instant" }));
+  await title.waitFor({ state: "visible" });
+  await provider.waitFor({ state: "visible" });
   assert.equal(new URL(v.page.url()).origin, ORIGIN);
   await close.click();
   await dialog.waitFor({ state: "hidden" });
@@ -487,11 +503,15 @@ test("an early purchase click keeps the modal closed until Hotmart is ready", as
     await route.fallback();
   });
 
+  const preload = v.page.waitForRequest(
+    (request) => request.frame() === v.page.mainFrame() && request.url() === ORIGIN + CHECKOUT_MODEL,
+  );
   const button = v.page.locator(CHECKOUT);
   await button.click({ noWaitAfter: true });
   await v.page.locator(`${CHECKOUT}[aria-busy="true"]`).waitFor();
   assert.equal(await v.page.locator("dialog[open]").count(), 0);
-  assert.ok(v.state.requests.every((request) => request.pathname !== CHECKOUT_MODEL));
+  await preload;
+  assert.equal(v.state.mainAssets.filter((path) => path === CHECKOUT_MODEL).length, 1);
 
   releaseFrame();
   const dialog = v.page.getByRole("dialog", { name: "Finalizar compra" });
@@ -520,11 +540,14 @@ test("funnel: each step is queued, offer reach is separate from price view", asy
   const v = await visit(t, { consent: false, holdSdk: true });
   const { page } = v;
   await queued(page, "viu_dobra");
-  assert.equal(
-    v.state.requests.some((url) =>
-      /\/assets\/(?:Stage|choreographies)-|\/images\/app-/.test(url.pathname),
+  const preview = "/images/app-trilha.webp";
+  assert.equal(await page.locator(`img[src="${preview}"]`).getAttribute("loading"), "lazy");
+  assert.deepEqual(
+    v.state.mainAssets.filter(
+      (path) =>
+        path !== preview && /\/assets\/(?:Stage|choreographies|Model3D)-|\/images\/app-|\.glb$/.test(path),
     ),
-    false,
+    [],
   );
   await page.locator(ROLL).click();
   await queued(page, "clicou_rolar");
@@ -596,11 +619,20 @@ async function openWorkout(page) {
 }
 
 test("the original workout cycle runs using only the landing origin", async (t) => {
-  const v = await visit(t, { ...MOVING, query: "?utm_source=instagram&fbclid=test" });
+  const v = await visit(t, { ...MOVING, query: "?utm_source=instagram&fbclid=test", init:()=>{
+    window.audit=[];
+    addEventListener("message",e=>{if(e.origin===location.origin && e.source===parent && typeof e.data==="string" && e.data.includes("lithium-workout-preview"))window.audit.push(e.data)});
+    addEventListener("DOMContentLoaded",()=>{new IntersectionObserver(entries=>window.audit.push(entries.map(e=>[e.isIntersecting,e.intersectionRatio]))).observe(document.documentElement)});
+    addEventListener("pointerdown",e=>window.audit.push(e.target.getAttribute("aria-label")));
+    addEventListener("scroll",()=>window.audit.push([scrollY,Math.round(performance.now())]));
+  }});
   const workout = await openWorkout(v.page);
   assert.equal(await v.page.locator(FRAME).getAttribute("src"), PREVIEW);
   await workout.getByRole("heading", { name: "Treino A", exact: true }).waitFor();
-  await workout.getByText("1 série anotada de 12").waitFor();
+  await workout.getByText("1 série anotada de 12").waitFor().catch(async (error) => {
+    throw new Error(JSON.stringify([v.errors,await workout.locator("body").evaluate(node=>[window.audit,node.querySelector(".log-exercise")?.dataset.aberto,node.querySelector(".log-exercise")?.innerText,node.querySelector(".autopilot-finger")?.style.cssText, document.querySelector(".log-exercise")?.querySelectorAll("button").length,Array.from(document.querySelector(".log-exercise")?.querySelectorAll("button")??[],b=>[b.getAttribute("aria-label"),b.disabled]),scrollY])]),{cause:error});
+  });
+  t.diagnostic(JSON.stringify(await workout.locator("body").evaluate(()=>window.audit)));
   await workout.getByText(/^Descanso · /).waitFor();
   await workout.getByText("4 séries anotadas de 12").waitFor({ timeout: 20000 });
   await workout.getByRole("heading", { name: "Treino registrado nesta visita." }).waitFor();
@@ -739,3 +771,315 @@ for (const size of [
     }
   });
 }
+
+test("offer loops sleep offscreen and resume only after the checkout closes", async (t) => {
+  const { page } = await visit(t, MOVING);
+  const offer = page.locator("#oferta");
+  const loops = () =>
+    offer.evaluate((node) =>
+      node
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect.getTiming().iterations === Infinity)
+        .map((animation) => getComputedStyle(animation.effect.target).animationPlayState),
+    );
+  await frames(page);
+  assert.equal(await offer.getAttribute("data-fora"), "");
+  assert.deepEqual(await loops(), ["paused", "paused"]);
+  await scrollTo(page, CHECKOUT, "center");
+  await frames(page);
+  assert.equal(await offer.getAttribute("data-fora"), null);
+  assert.deepEqual(await loops(), ["running", "running"]);
+  await page.locator(CHECKOUT).click();
+  const dialog = page.getByRole("dialog", { name: "Finalizar compra" });
+  await dialog.locator("canvas").waitFor();
+  assert.deepEqual(await loops(), ["paused", "paused"]);
+  assert.ok(
+    await dialog.evaluate((node) =>
+      node
+        .getAnimations({ subtree: true })
+        .some(
+          (animation) =>
+            animation.effect.getTiming().iterations === Infinity &&
+            animation.playState === "running",
+        ),
+    ),
+  );
+  await dialog.getByRole("button", { name: "Fechar checkout" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await frames(page);
+  assert.deepEqual(await loops(), ["running", "running"]);
+});
+
+test("checkout interrupts smooth scrolling and wheel input cannot wake the page", async (t) => {
+  const { page } = await visit(t, MOVING);
+  await scrollTo(page, CHECKOUT, "center");
+  await page.locator("dialog iframe[data-checkout-loaded]").waitFor({ state: "attached" });
+  const wasSmooth = await page.locator(CHECKOUT).evaluate((link) => {
+    window.dispatchEvent(new WheelEvent("wheel", { deltaY: -300, cancelable: true }));
+    const smooth = document.documentElement.classList.contains("lenis-smooth");
+    link.click();
+    return smooth;
+  });
+  assert.ok(wasSmooth);
+  const dialog = page.getByRole("dialog", { name: "Finalizar compra" });
+  const frame = dialog.locator("iframe");
+  await frame.waitFor();
+  const state = await frame.evaluate((node) => {
+    const root = document.documentElement;
+    const request = window.requestAnimationFrame;
+    let wakes = 0;
+    window.requestAnimationFrame = (callback) => {
+      wakes++;
+      return request(callback);
+    };
+    node.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 250, cancelable: true }));
+    window.requestAnimationFrame = request;
+    return {
+      stopped: root.classList.contains("lenis-stopped"),
+      smooth: root.classList.contains("lenis-smooth"),
+      pointer: getComputedStyle(node).pointerEvents,
+      wakes,
+    };
+  });
+  assert.deepEqual(state, { stopped: true, smooth: false, pointer: "auto", wakes: 0 });
+  await dialog.getByRole("button", { name: "Fechar checkout" }).click();
+  await page.locator("html:not(.lenis-stopped)").waitFor({ state: "attached" });
+  await page.mouse.wheel(0, -300);
+  await page.locator("html.lenis-smooth").waitFor({ state: "attached" });
+});
+
+for (const hash of ["#oferta", "#video"]) {
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    test(`${hash} has a single scroll owner under ${reducedMotion}`, async (t) => {
+      const { page } = await visit(t, { ...MOVING, reducedMotion });
+      await page.locator("html.lenis").waitFor({ state: "attached" });
+      const before = await page.locator(hash).evaluate(node=>[node.getBoundingClientRect().top, getComputedStyle(node).scrollMarginTop, document.fonts.status]);
+      const click = await page.locator(`#inicio a[href="${hash}"]`).evaluate((link) => {
+        let prevented;
+        window.addEventListener("click", (event) => (prevented = event.defaultPrevented), {
+          once: true,
+        });
+        link.click();
+        return { prevented, smooth: document.documentElement.classList.contains("lenis-smooth") };
+      });
+      const animated = reducedMotion === "no-preference";
+      assert.deepEqual(click, { prevented: animated, smooth: animated });
+      await page.waitForURL(ORIGIN + "/" + hash, { waitUntil: "domcontentloaded" });
+      await page.locator("html:not(.lenis-smooth)").waitFor({ state: "attached" });
+      const target = page.locator(hash);
+      const after = await target.evaluate((node) => [node.getBoundingClientRect().top,scrollY,document.fonts.status,document.documentElement.className]);
+      assert.ok(Math.abs(after[0])<2,JSON.stringify({before,after}));
+    });
+  }
+}
+
+test("modified anchor clicks stay with the browser", async (t) => {
+  const { page } = await visit(t, MOVING);
+  await page.locator("html.lenis").waitFor({ state: "attached" });
+  const outcomes = await page.locator('#inicio a[href="#oferta"]').evaluate((link) => {
+    const handled = [];
+    window.addEventListener("click", (event) => {
+      handled.push(event.defaultPrevented);
+      // Impede a abertura de outra aba só depois de registrar a decisão da página.
+      event.preventDefault();
+    });
+    for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) {
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, [key]: true }));
+    }
+    return {
+      handled,
+      hash: location.hash,
+      smooth: document.documentElement.classList.contains("lenis-smooth"),
+    };
+  });
+  assert.deepEqual(outcomes, { handled: [false, false, false, false], hash: "", smooth: false });
+});
+
+test("dock ignores one pixel of the returning fold and hides on a full reentry", async (t) => {
+  const { page } = await visit(t, MOVING);
+  const dock = page.getByRole("complementary", { name: "Oferta" });
+  const fold = page.locator("#inicio");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await fold.evaluate((node) =>
+    window.scrollBy(0, Math.ceil(node.getBoundingClientRect().bottom) + 8),
+  );
+  await dock.waitFor();
+  const bottom = await fold.evaluate((node) => {
+    window.scrollBy(0, Math.round(node.getBoundingClientRect().bottom) - 1);
+    return node.getBoundingClientRect().bottom;
+  });
+  assert.ok(Math.abs(bottom - 1) <= 0.5);
+  await frames(page);
+  assert.equal(await dock.count(), 1);
+  await scrollTo(page, "#inicio");
+  await dock.waitFor({ state: "hidden" });
+});
+
+test("dock checkout pauses and resumes the same local workout document", async (t) => {
+  const { page } = await visit(t, MOVING);
+  const workout = await openWorkout(page);
+  const active = workout.locator("html:not([data-paused])");
+  await active.waitFor({ state: "attached" });
+  await active.evaluate((root) => {
+    root.dataset.session = "original";
+  });
+  await scrollTo(page,"#app");
+  await page.getByRole("complementary", { name: "Oferta" }).getByRole("link").click();
+  const dialog = page.getByRole("dialog", { name: "Finalizar compra" });
+  await dialog.waitFor();
+  await workout.locator("html[data-paused]").waitFor({ state: "attached" });
+  await dialog.getByRole("button", { name: "Fechar checkout" }).click();
+  await active.waitFor({ state: "attached" });
+  assert.equal(await active.getAttribute("data-session"), "original");
+  await workout.getByText("1 série anotada de 12").waitFor();
+});
+
+test("late motion import never hides an already visible offer", async (t) => {
+  const { page } = await visit(t, MOVING);
+  let release;
+  const delayed = new Promise((resolve) => {
+    release = resolve;
+  });
+  t.after(release);
+  await page.route("**/choreographies-*.js", async (route) => {
+    await delayed;
+    await route.fallback();
+  });
+  const loading = page.waitForRequest("**/choreographies-*.js");
+  await scrollTo(page, "#oferta");
+  await loading;
+  const article = page.locator("#oferta").getByRole("article");
+  await article.evaluate((node) => {
+    const targets = [node, node.querySelector("li")];
+    window.hiddenTargets = [];
+    const observer = new MutationObserver((records) => {
+      for (const { target, oldValue } of records) {
+        if (target.style.opacity === "0" || /opacity:\s*0;/.test(oldValue))
+          window.hiddenTargets.push(target.tagName);
+      }
+    });
+    targets.forEach((target) =>
+      observer.observe(target, { attributeFilter: ["style"], attributeOldValue: true }),
+    );
+  });
+  release();
+  await page.locator("html.movimento-pronto").waitFor({ state: "attached" });
+  await frames(page);
+  assert.deepEqual(await page.evaluate(() => window.hiddenTargets), []);
+});
+
+test("the reading fallback never overwrites an active Anime reveal", async (t) => {
+  const { page } = await visit(t, {
+    ...MOVING,
+    init: () => {
+      // Avança só o relógio de segurança durante o primeiro quadro intermediário.
+      const schedule = window.setTimeout;
+      window.pendingSweeps = [];
+      window.setTimeout = (callback, delay, ...args) => {
+        if (delay === 2500) window.pendingSweeps.push(callback);
+        return schedule(callback, delay, ...args);
+      };
+    },
+  });
+  await scrollTo(page, "#espelho");
+  await page.locator("html.movimento-pronto").waitFor({ state: "attached" });
+  const article = page.locator("#oferta").getByRole("article");
+  const result = await article.evaluate((node) => {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("No intermediate reveal frame")), 5000);
+      const observer = new MutationObserver(() => {
+        const before = Number(node.style.opacity);
+        if (!(before > 0 && before < 0.99)) return;
+        observer.disconnect();
+        clearTimeout(timeout);
+        window.pendingSweeps.forEach((run) => run());
+        resolve({ before, after: Number(node.style.opacity) });
+      });
+      observer.observe(node, { attributeFilter: ["style"] });
+      node.scrollIntoView({ behavior: "instant" });
+    });
+  });
+  assert.equal(result.after, result.before);
+});
+
+test("touch checkout caps drawing, keeps the buffer across header changes and sleeps offscreen", async (t) => {
+  const { page } = await visit(t, { ...MOVING, hasTouch: true });
+  await page.locator(CHECKOUT).click();
+  const dialog = page.getByRole("dialog", { name: "Finalizar compra" });
+  const canvas = dialog.locator("canvas");
+  await canvas.waitFor();
+  // O formulário real é mais alto que a janela. O stub precisa permitir oclusão total do modelo.
+  await dialog.locator("iframe").evaluate((node) => {
+    node.style.setProperty("height", "1600px", "important");
+  });
+  await frames(page);
+  const sample = await canvas.evaluate(async (node) => {
+    const context = node.getContext("2d");
+    const stroke = context.stroke;
+    window.draws = 0;
+    window.resets = 0;
+    context.stroke = function (...args) {
+      window.draws++;
+      return stroke.apply(this, args);
+    };
+    new MutationObserver((entries) => (window.resets += entries.length)).observe(node, {
+      attributeFilter: ["width", "height"],
+    });
+    // ResizeObserver entrega dimensões fracionárias mesmo com o mesmo clientWidth.
+    const host = node.parentElement;
+    const width = host.clientWidth;
+    host.style.width = width + 0.125 + "px";
+    const next = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const start = await next();
+    window.draws = 0;
+    let end;
+    for (let index = 0; index < 12; index++) end = await next();
+    return { elapsed: end - start, draws: window.draws, delta: host.clientWidth - width };
+  });
+  assert.equal(sample.delta, 0);
+  assert.ok(
+    sample.draws > 0 && sample.draws <= Math.ceil(sample.elapsed * 0.03) + 1,
+    JSON.stringify(sample),
+  );
+  const title = dialog.locator("#checkout-title");
+  await dialog.getByRole("button", { name: "Ir para o pagamento" }).click();
+  await title.waitFor({ state: "hidden" });
+  const payment = dialog.getByRole("region", { name: "Formulário de pagamento" });
+  await payment.evaluate((node) => node.parentElement.scrollTo({ top: 1200, behavior: "instant" }));
+  await frames(page);
+  const paused = await page.evaluate(() => window.draws);
+  await frames(page);
+  assert.equal(await page.evaluate(() => window.draws), paused);
+  assert.equal(await title.isVisible(), false);
+  await payment.evaluate((node) => node.parentElement.scrollTo({ top: 0, behavior: "instant" }));
+  await title.waitFor({ state: "visible" });
+  await frames(page);
+  await frames(page);
+  assert.ok(await page.evaluate((before) => window.draws > before, paused));
+  assert.equal(await page.evaluate(() => window.resets), 0);
+
+  // A microtarefa de mutação precede o próximo RAF. Só conta o traço no buffer novo.
+  const resized = await canvas.evaluate((node) => {
+    const initialWidth = node.width;
+    const context = node.getContext("2d");
+    const stroke = context.stroke;
+    let draws = 0;
+    context.stroke = function (...args) {
+      if (node.width !== initialWidth) draws++;
+      return stroke.apply(this, args);
+    };
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Canvas resize missing")), 3000);
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        clearTimeout(timer);
+        resolve({ shrank: node.width < initialWidth, draws });
+      });
+      observer.observe(node, { attributeFilter: ["width"] });
+      node.parentElement.style.width = "240px";
+    });
+  });
+  assert.deepEqual(resized, { shrank: true, draws: 1 });
+});

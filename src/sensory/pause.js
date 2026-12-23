@@ -8,6 +8,31 @@
  */
 let isPausedByUser = false;
 const listeners = new Set();
+const checkoutListeners = new Set();
+let checkoutOpen = false;
+
+/** @returns {boolean} Se a página está coberta pelo checkout. */
+export const isCheckoutOpen = () => checkoutOpen;
+
+/**
+ * @param {boolean} open - Estado efetivo do diálogo, independente da pausa do visitante.
+ * @returns {void}
+ */
+export function setCheckoutOpen(open) {
+  if (checkoutOpen === open) return;
+  checkoutOpen = open;
+  document.documentElement.classList.toggle("checkout-open", open);
+  for (const listener of checkoutListeners) listener(open);
+}
+
+/**
+ * @param {(open: boolean) => void} listener - Reage à cobertura da página pelo checkout.
+ * @returns {() => void} Cancela a assinatura.
+ */
+export function subscribeToCheckout(listener) {
+  checkoutListeners.add(listener);
+  return () => checkoutListeners.delete(listener);
+}
 
 /**
  * Se o visitante pausou as animações.

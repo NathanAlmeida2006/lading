@@ -1,7 +1,4 @@
-/**
- * Tudo o que a coreografia esconde com `reveal` (`utils.set` com opacidade 0) e que as duas redes de segurança
- * (`openReadingMode` e `ensureVisibility`, em index.js) precisam mostrar de volta. Uma lista só para as duas.
- */
+/** Alvos ocultos pelas coreografias que precisam voltar ao estado final em caso de falha. */
 export const REVEALED_SELECTOR = ":is([data-revelar], .rotulo)";
 
 /**

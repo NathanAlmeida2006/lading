@@ -33,9 +33,22 @@ html.consent-open {
   scroll-padding-bottom: var(--consent-height);
 }
 
-html.checkout-open {
+html.checkout-open,
+html.lenis.lenis-stopped.checkout-open {
   overflow: hidden;
   scrollbar-gutter: stable;
+}
+
+/* A rolagem suave da página nunca deve bloquear a interação com o pagamento. */
+html.checkout-open dialog[open][data-lenis-prevent] iframe {
+  pointer-events: auto;
+}
+
+/* O diálogo e seus descendentes mantêm o próprio movimento. */
+html.checkout-open #raiz :not(dialog, dialog *),
+html.checkout-open #raiz :not(dialog, dialog *)::before,
+html.checkout-open #raiz :not(dialog, dialog *)::after {
+  animation-play-state: paused !important;
 }
 
 /* ---- 1. Textura de grão -------------------------------------------------
@@ -71,7 +84,7 @@ html.checkout-open {
 }
 
 /* ---- 4c. Fora da tela, as animações infinitas param ----------------------------
-   `components/visuals/CoverBackground.jsx` põe `data-fora` na seção (dobra, pilhas de valor, vídeo) quando ela sai da tela, e
+   `watchOffscreen` põe `data-fora` na seção (dobra, pilhas de valor, vídeo) quando ela sai da tela, e
    as pontas soltas, a seta, o brilho do título, do conector e do preço e o anel do play congelam onde estão: o Chrome reavalia o estilo de cada animação
    de CSS a cada quadro em que a thread principal desenha qualquer coisa, e quem ninguém vê não precisa
    disso. `!important` pelo mesmo motivo da pausa acima: `animation` é atalho, e `animate-*` mora numa
@@ -429,8 +442,11 @@ html.without-entry :is(.animate-reveal, .animate-raise, .animate-draw, .animate-
     opacity: 1;
     transform: translateY(6px);
   }
-  100% {
+  90% {
     opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
     transform: translateY(0);
   }
 }

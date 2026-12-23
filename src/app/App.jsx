@@ -23,7 +23,7 @@ import { Objections } from "../sections/Objections.jsx";
 import { LegalFooter } from "../sections/LegalFooter.jsx";
 
 import { startMeasurement } from "../infra/instrumentation.js";
-import { ensureVisibility, startLenis, useMotion } from "../sensory/index.js";
+import { startLenis, useMotion } from "../sensory/index.js";
 import { REACH_BY_ID, SECTIONS_BY_ID } from "../content/sections.js";
 import { KEYBOARD_TARGET } from "./ui.js";
 
@@ -35,7 +35,6 @@ export function App() {
   // Medição: roda sempre, com ou sem `js` (não é movimento). Os parâmetros de campanha não passam por
   // aqui: o `CtaButton` os lê direto de instrumentation.js (`useCampaignParams`).
   useEffect(() => startMeasurement(REACH_BY_ID), []);
-  useMotion(ensureVisibility);
   useMotion(startLenis);
 
   // Por último, depois de hidratar e de os efeitos acima rodarem: avisa o relógio do

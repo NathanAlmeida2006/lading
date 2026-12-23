@@ -1,7 +1,7 @@
 ---
 project: landing
-updated: 2026-12-19
-active_macro: none
+updated: 2026-12-23
+active_macro: E-001-M3
 ---
 
 # Short Memory
@@ -15,11 +15,14 @@ active_macro: none
 
 ## Recent Events
 
-- EV-20261216-01 | none | D-1 audit: product SDK 96 pageviews vs Clarity 359 sessions; causes: late trackers, large bundle, memory persistence, modal consent | none
-- EV-20261218-01 | none | Retired the former product SDK; gates passed on 38d0c8; graph and memory updated; no commit or deploy | none
-- EV-20261219-01 | none | AppShowcase now embeds the live demo (workout log) without section copy; gates passed on 61cd04; no commit or deploy | none
+- EV-20261223-03 | E-001-M3 | Started interface stability work. All three macros remain open for consolidated verification. | none
+- EV-20261223-02 | E-001-M2 | Started canvas loading work after E-001-M1 implementation. Both macros remain open pending consolidated verification. | none
+- EV-20261223-01 | E-001-M1 | Planned three macros for motion, canvas loading and interface stability with consolidated verification | none
 - EV-20261219-03 | none | Added #demo (DemoInvite) between #app and #video: title, copy, button to the demo; clicou_demo back on that click; mobile phone 48 px narrower; gates passed on b60e2b; no commit or deploy | none
 - EV-20261219-02 | none | Demo in #app trapped page scroll; now a non-interactive animation (inert iframe, autopilot in app-demo); clicou_demo retired; gates passed on 16ddbe; no commit or deploy | none
+- EV-20261219-01 | none | AppShowcase now embeds the live demo (workout log) without section copy; gates passed on 61cd04; no commit or deploy | none
+- EV-20261218-01 | none | Retired the former product SDK; gates passed on 38d0c8; graph and memory updated; no commit or deploy | none
+- EV-20261216-01 | none | D-1 audit: product SDK 96 pageviews vs Clarity 359 sessions; causes: late trackers, large bundle, memory persistence, modal consent | none
 
 ## Active Decisions
 

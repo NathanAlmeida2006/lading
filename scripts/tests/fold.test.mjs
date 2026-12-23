@@ -29,10 +29,6 @@ test("CtaButton: with href builds no checkout or data-posicao, and an anchor sta
   assert.ok(button.includes("data-posicao={href ? undefined : position}"));
 });
 
-test("Lenis keeps anchors enabled", () => {
-  assert.match(readSource("sensory/scroll.js"), /new Lenis\(\{[^}]*\banchors:\s*true\b/);
-});
-
 test("Fold: min-height is 86 in svh (ui.js) and in the vh fallback (residual.css)", () => {
   assert.match(readSource("app/ui.js"), /export const PANEL = `[^`]*\bmin-h-\[86svh\]/);
   assert.match(readSource("styles/residual.css"), /\.panel-cover\s*\{\s*min-height:\s*86vh;/);

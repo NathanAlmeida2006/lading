@@ -3,7 +3,14 @@ const OPEN_EXERCISE = '.log-exercise[data-aberto="true"]';
 const TRACK_ROUTES = ["#/trilha/hipertrofia", "#/trilha/dieta", "#/trilha/sono"];
 const isTrackPreview = TRACK_ROUTES.includes(window.location.hash);
 if (isTrackPreview) document.documentElement.dataset.preview = "tracks";
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let started = false;
+let resume;
+let paused;
+
+async function wait(ms) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  if (paused) await paused;
+}
 
 function watchVisibility() {
   let isVisible = false;
@@ -17,12 +24,14 @@ function watchVisibility() {
   });
   observer.observe(document.documentElement);
 
-  return () =>
-    isVisible
-      ? Promise.resolve()
-      : new Promise((resolve) => {
-          wake = resolve;
-        });
+  return async () => {
+    if (!isVisible) {
+      await new Promise((resolve) => {
+        wake = resolve;
+      });
+    }
+    if (paused) await paused;
+  };
 }
 
 async function find(selector) {
@@ -166,9 +175,20 @@ async function playTracks() {
 function start(event) {
   if (event.source !== window.parent || event.origin !== window.location.origin)
     return;
+  if (event.data === "lithium-workout-preview-pause") {
+    document.documentElement.toggleAttribute("data-paused", true);
+    paused ??= new Promise((resolve) => {
+      resume = resolve;
+    });
+    return;
+  }
   if (event.data !== "lithium-workout-preview-init") return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  window.removeEventListener("message", start);
+  document.documentElement.removeAttribute("data-paused");
+  resume?.();
+  resume = undefined;
+  paused = undefined;
+  if (started || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  started = true;
   const playback = isTrackPreview ? playTracks() : playWorkout();
   playback.catch((error) => console.error("app_preview_stopped", error));
 }

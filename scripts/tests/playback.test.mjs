@@ -1,11 +1,11 @@
 // A prévia só roda enquanto pode se mover e cancela todas as assinaturas ao desmontar.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setPaused } from "../../src/sensory/pause.js";
+import { setCheckoutOpen, setPaused } from "../../src/sensory/pause.js";
 import { watchPlayback } from "../../src/sections/video/playback.js";
 
 const document = new EventTarget();
-document.documentElement = { toggleAttribute() {} };
+document.documentElement = { toggleAttribute() {}, classList: { toggle() {} } };
 document.hidden = false;
 globalThis.document = document;
 const media = new EventTarget();
@@ -19,7 +19,8 @@ globalThis.window = {
 
 let observer;
 globalThis.IntersectionObserver = class {
-  constructor(callback) {
+  constructor(callback, options) {
+    this.thresholds = options?.threshold;
     this.callback = callback;
     observer = this;
   }
@@ -30,7 +31,8 @@ globalThis.IntersectionObserver = class {
     this.callback = null;
   }
 };
-const deliver = (isIntersecting) => observer.callback?.([{ isIntersecting }]);
+const deliver = (isIntersecting, intersectionRatio = Number(isIntersecting)) =>
+  observer.callback?.([{ isIntersecting, intersectionRatio }]);
 const setHidden = (hidden) => {
   document.hidden = hidden;
   document.dispatchEvent(new Event("visibilitychange"));
@@ -82,5 +84,44 @@ test("waits until global pause, reduced motion, and tab visibility all allow pla
   setReduced(true);
   setHidden(true);
   deliver(false);
+  assert.deepEqual(changes, [true, false, true, false, true]);
+});
+
+test("preview starts at one percent and ignores jitter until the exit threshold", (t) => {
+  const changes = [];
+  t.after(watchPlayback({}, (playing) => changes.push(playing)));
+  deliver(true, 0);
+  deliver(true, 0.009);
+  assert.deepEqual(changes, []);
+  deliver(true, 0.01);
+  deliver(true, 0.004);
+  deliver(true, 0.001);
+  assert.deepEqual(changes, [true]);
+  deliver(true, 0.0009);
+  deliver(true, 0.005);
+  assert.deepEqual(changes, [true, false]);
+  deliver(true, 0.01);
+  deliver(false, 0);
+  assert.deepEqual(changes, [true, false, true, false]);
+  assert.ok(observer.thresholds.includes(0.001) && observer.thresholds.includes(0.01));
+});
+
+test("checkout suspends the preview without clearing the visitor's pause", (t) => {
+  const changes = [];
+  const stop = watchPlayback({}, (playing) => changes.push(playing));
+  t.after(() => {
+    stop();
+    setCheckoutOpen(false);
+    setPaused(false);
+  });
+  deliver(true);
+  setCheckoutOpen(true);
+  setCheckoutOpen(false);
+  assert.deepEqual(changes, [true, false, true]);
+  setCheckoutOpen(true);
+  setPaused(true);
+  setCheckoutOpen(false);
+  assert.deepEqual(changes, [true, false, true, false]);
+  setPaused(false);
   assert.deepEqual(changes, [true, false, true, false, true]);
 });

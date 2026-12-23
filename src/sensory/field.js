@@ -1,4 +1,4 @@
-import { subscribeToPause, isPaused } from "./pause.js";
+import { isCheckoutOpen, isPaused, subscribeToCheckout, subscribeToPause } from "./pause.js";
 
 /**
  * O campo de pontos de UMA seção, desenhado em LADRILHOS.
@@ -468,14 +468,15 @@ export function startField(root, options) {
   });
   sizeObserver.observe(parent, { box: "border-box" });
 
-  field.setPause(isPaused());
-  const releasePause = !options.isReduced
-    ? subscribeToPause((value) => field.setPause(value))
-    : () => {};
+  const syncPause = () => field.setPause(isPaused() || isCheckoutOpen());
+  syncPause();
+  const releasePause = subscribeToPause(syncPause);
+  const releaseCheckout = subscribeToCheckout(syncPause);
 
   return () => {
     section.disconnect();
     releasePause();
+    releaseCheckout();
     sizeObserver.disconnect();
     field.release();
   };

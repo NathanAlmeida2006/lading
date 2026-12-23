@@ -1,7 +1,6 @@
 // Camada sensorial sem navegador: rede de segurança dos rótulos (L-5) e refeitura do campo na troca de densidade (L-7).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { openReadingMode, REVEALED_SELECTOR } from "../../src/sensory/reading.js";
 import { startField } from "../../src/sensory/field.js";
 
@@ -22,9 +21,18 @@ test("a rede de seguranca de leitura consulta os rotulos (.rotulo), que o reveal
   );
 });
 
-test("ensureVisibility usa a mesma lista de seletores da rede de leitura", () => {
-  const origin = readFileSync(new URL("../../src/sensory/index.js", import.meta.url), "utf8");
-  assert.ok(origin.includes("querySelectorAll(REVEALED_SELECTOR)"));
+test("reading mode restores hidden content and clears partial transforms after failure", () => {
+  const classes = new Set(["movimento-pronto"]);
+  const style = { opacity: "0", transform: "translateY(12px)", translate: "0 12px", scale: "0.9" };
+  globalThis.document = {
+    documentElement: {
+      classList: { remove: (name) => classes.delete(name), add: (name) => classes.add(name) },
+    },
+    querySelectorAll: () => [{ style }],
+  };
+  openReadingMode();
+  assert.deepEqual([...classes], ["movimento-falhou"]);
+  assert.deepEqual(style, { opacity: "1", transform: "none", translate: "none", scale: "none" });
 });
 
 // Ambiente mínimo para o campo: observadores que só guardam o callback, e canvas que contam o buffer.

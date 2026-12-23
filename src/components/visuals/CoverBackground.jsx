@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { useMotion } from "../../sensory/index.js";
+import { useMotion, watchOffscreen } from "../../sensory/index.js";
 
 /**
  * As dez pontas soltas: posição, tamanho e o keyframe de cada uma
@@ -37,17 +37,7 @@ export function FloatingTips({ layer = "z-3" }) {
   useMotion(() => {
     const section = first.current?.parentElement;
     if (!section) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => section.toggleAttribute("data-fora", !entry.isIntersecting),
-      {
-        rootMargin: "200px 0px",
-      },
-    );
-    observer.observe(section);
-    return () => {
-      observer.disconnect();
-      section.removeAttribute("data-fora");
-    };
+    return watchOffscreen(section, "200px 0px");
   }, []);
 
   return TIPS.map((positionClass, index) => (
